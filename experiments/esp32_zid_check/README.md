@@ -40,8 +40,13 @@ zenoh-pico の読み違いについては [lib/esp32_zid_check/zid.ex](lib/esp32
 
 ## 必要なもの
 
-- M5Stack CoreS3（zenohex_pico v0.1.0-alpha.3 入りの AtomVM を書き込み済みのもの。
-  zenohex_coreS3_check と同じ）
+- M5Stack CoreS3（zenohex_pico v0.1.0-alpha.5 入りの AtomVM を書き込み済みのもの）。
+  アプリが使う zenohex_pico（[mix.exs](mix.exs)）とファームウェアの版を揃えます。
+  設計メモ 2.3 の 1〜3 回目は v0.1.0-alpha.3 で、5 回目からは v0.1.0-alpha.5。
+  alpha.5 のファームウェアは手元では
+  `~/git/atomvm/AtomVM-img/zxp-alpha5/zenohex_pico_atomvm_esp32s3_artifact_zenoh-pico-1.10.2-6a881c21/`
+  にあります（書き込み方は [../esp32_pico_keepalive/README.md](../esp32_pico_keepalive/README.md)
+  の「AtomVM に戻す」）
 - Mac の zenohd（Homebrew の v1.10.2 で確認）。REST と storage_manager の
   プラグインを使います
 
@@ -77,7 +82,7 @@ zenohex_coreS3_check で NVS に SSID とパスワードを入れてあれば、
 ### 1. Mac で zenohd をログ付きで起動する
 
 ```sh
-cd experiments/esp32_zid_check
+cd ~/git/bns/experiments/esp32_zid_check
 RUST_LOG=zenoh=debug zenohd -c zenohd_bns_check.json5 2>&1 | tee zenohd.log
 ```
 
@@ -103,7 +108,7 @@ ZID A（読み違いを含めた表記）がルーターの一覧に載ったり
 ```sh
 export MIX_TARGET=avm_esp32
 mix deps.get
-mix flash
+mix flash        # 確認 1〜7。get しないモードは mix flash_idle（下の節）
 tio /dev/cu.usbmodem2101 -b 115200
 ```
 
@@ -119,6 +124,32 @@ tio /dev/cu.usbmodem2101 -b 115200
 2. **電源断**: USB を抜き、電源ボタンを長押しして切ります（CoreS3 は電池で
    動き続けることがあるため）。`watch_sessions.sh` で、切った時刻から `absent`
    になるまでの時間を測ります（Mac の実験では約 8.6 秒）。
+
+## get しないモード
+
+AtomVM 上で、get の外でも zenoh-pico のタスクが動いているか（keep-alive が
+送られるか）を確かめるモードです（設計メモ 2.3 の 6 回目）。
+
+```sh
+export MIX_TARGET=avm_esp32
+mix flash_idle
+```
+
+- ZID A で開き、使えるか確かめるために `@/*/router` を 1 回だけ get します。
+- そのあと 60 秒間、Zenoh の関数を一切呼ばずに待ちます。5 秒ごとに `idle` の行
+  （経過時間と空きメモリ）を出すだけです。
+- 60 秒たったら 1 回 get して結果を出し（`get after idle`）、また 60 秒待つ、を
+  繰り返します。
+
+見どころ:
+
+- `watch_sessions.sh` で、ZID A が open の約 10 秒後に `absent` になるか。
+  ならなければ、get の外でも keep-alive が送られています。
+- zenohd のログで、閉じた理由が `expired after 10000 milliseconds` か。
+- `get after idle` が失敗するか。
+- タスクウォッチドッグ（`task_wdt`）が出るか。
+
+確認 1〜7 に戻すときは `mix flash` です（どちらもコンパイルし直してから書き込む）。
 
 ## 結果の記録
 

@@ -1,6 +1,16 @@
-// zenoh-pico だけで（AtomVM なしで）Zenoh のセッションを開き、何も通信せずに
-// 置いておく。keep-alive が送られていれば、ルーターは 10 秒の lease 切れで
-// セッションを閉じないはず。
+// zenoh-pico だけで（AtomVM なしで）Zenoh のセッションを開き、keep-alive が
+// 送られるかを確かめる。keep-alive が送られていれば、ルーターは 10 秒の lease
+// 切れでセッションを閉じないはず。
+//
+// - DO_GET が 0: 開いたあと何も通信しない（設計メモ 2.3 の 4 回目）。
+// - DO_GET が 1: esp32_zid_check の get しないモードと同じく、`@/*/router` を
+//   1 回 get してから IDLE_MS の間何もしない、を繰り返す（7 回目）。
+//   AtomVM + zenohex_pico では、get のあと keep-alive が止まった（6 回目）。
+//   7 回目では、開いた直後の get のあとだけ止まった。8 回目は FIRST_GET_DELAY_MS
+//   だけ待ってから 1 回目の get をし、「開いた直後」が条件かを確かめる。
+//   9 回目は、受信の時間切れを足した zenoh-pico（CMakeLists.txt の
+//   PATCHED_ZENOH_PICO）で、いちばん切れやすい「開いた直後の get」から始め、
+//   20 秒おきに get して、切れなくなったかを確かめる。
 //
 // - Wi-Fi の SSID とパスワードは、AtomVM が使う NVS（名前空間 "atomvm"、キー
 //   "sta_ssid" / "sta_psk"）から読む。CoreS3 にはすでに入っているので、
@@ -16,6 +26,7 @@
 #include <esp_wifi.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/event_groups.h>
+#include <freertos/semphr.h>
 #include <freertos/task.h>
 #include <nvs.h>
 #include <nvs_flash.h>
@@ -29,6 +40,15 @@
 // 4 つ目のハイフンを 2 桁前にずらした形（zenoh-pico の読み違いを打ち消す）。
 // ルーターからは 11111111111111111111111111111111 に見える。
 #define SESSION_ZID "11111111-1111-1111-11-11111111111111"
+
+// 1: get してから待つ、を繰り返す。0: 開いたあと何もしない
+#define DO_GET 1
+#define GET_SELECTOR "@/*/router"
+#define GET_TIMEOUT_MS 2000
+// 開いてから 1 回目の get までに何もしない時間（7・9 回目は 0、8 回目は 30000）
+#define FIRST_GET_DELAY_MS 0
+// get と get の間に何もしない時間（8 回目までは 60000）
+#define IDLE_MS 20000
 
 // 何も通信しない間、この間隔で生きていることを表示する
 #define REPORT_INTERVAL_MS 5000
@@ -89,6 +109,59 @@ static void wifi_connect(const char *ssid, const char *psk) {
     xEventGroupWaitBits(s_wifi_events, WIFI_CONNECTED_BIT, pdFALSE, pdFALSE, portMAX_DELAY);
 }
 
+// --- get（zenohex_pico の ESP32 版と同じく、返事をコールバックで受けて完了を待つ）---
+
+static SemaphoreHandle_t s_get_done;
+static volatile int s_reply_count;
+static volatile size_t s_reply_bytes;
+
+static void reply_handler(z_loaned_reply_t *reply, void *arg) {
+    (void)arg;
+    if (z_reply_is_ok(reply)) {
+        s_reply_bytes += z_bytes_len(z_sample_payload(z_reply_ok(reply)));
+    }
+    s_reply_count++;
+}
+
+// 返事が出そろうか時間切れになると呼ばれる
+static void reply_dropper(void *arg) {
+    (void)arg;
+    xSemaphoreGive(s_get_done);
+}
+
+static void do_get(const z_loaned_session_t *s) {
+    s_reply_count = 0;
+    s_reply_bytes = 0;
+
+    z_view_keyexpr_t ke;
+    z_view_keyexpr_from_str_unchecked(&ke, GET_SELECTOR);
+    z_get_options_t opts;
+    z_get_options_default(&opts);
+    opts.timeout_ms = GET_TIMEOUT_MS;
+
+    z_owned_closure_reply_t callback;
+    z_closure(&callback, reply_handler, reply_dropper, NULL);
+
+    int64_t started = esp_timer_get_time();
+    z_result_t ret = z_get(s, z_loan(ke), "", z_move(callback), &opts);
+    if (ret < 0) {
+        printf("[%.1f s] get failed to send: %d\n", uptime_s(), (int)ret);
+        return;
+    }
+    // 時間切れより少し長く待つ
+    bool done = xSemaphoreTake(s_get_done, pdMS_TO_TICKS(GET_TIMEOUT_MS + 1000)) == pdTRUE;
+    printf("[%.1f s] get %s in %lld ms: %d replies, %u bytes\n", uptime_s(), done ? "done" : "NOT DONE",
+           (long long)((esp_timer_get_time() - started) / 1000), s_reply_count, (unsigned)s_reply_bytes);
+}
+
+static void idle(int64_t ms) {
+    int64_t deadline = esp_timer_get_time() + ms * 1000;
+    while (esp_timer_get_time() < deadline) {
+        vTaskDelay(pdMS_TO_TICKS(REPORT_INTERVAL_MS));
+        printf("[%.1f s] idle, free heap %u B\n", uptime_s(), (unsigned)esp_get_free_heap_size());
+    }
+}
+
 static void halt(const char *why) {
     ESP_LOGE(TAG, "%s", why);
     while (1) {
@@ -131,10 +204,22 @@ void app_main(void) {
         halt("cannot open session");
     }
     printf("[%.1f s] session open, ZID on router: 11111111111111111111111111111111\n", uptime_s());
-    printf("Now idle: no put/get from here. Watch the router (README).\n");
 
-    while (1) {
-        vTaskDelay(pdMS_TO_TICKS(REPORT_INTERVAL_MS));
-        printf("[%.1f s] idle, free heap %u B\n", uptime_s(), (unsigned)esp_get_free_heap_size());
+#if DO_GET
+    s_get_done = xSemaphoreCreateBinary();
+    if (FIRST_GET_DELAY_MS > 0) {
+        printf("--- before round 1: no Zenoh calls for %d s\n", FIRST_GET_DELAY_MS / 1000);
+        idle(FIRST_GET_DELAY_MS);
     }
+    for (int round = 1;; round++) {
+        printf("--- round %d: get %s, then no Zenoh calls for %d s\n", round, GET_SELECTOR, IDLE_MS / 1000);
+        do_get(z_loan(s));
+        idle(IDLE_MS);
+    }
+#else
+    printf("Now idle: no put/get from here. Watch the router (README).\n");
+    while (1) {
+        idle(REPORT_INTERVAL_MS);
+    }
+#endif
 }

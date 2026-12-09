@@ -15,6 +15,15 @@ defmodule Esp32ZidCheck do
   6. ZID B（最後のバイトが 00）で開き、先頭の 0 の扱いを見る
   7. ZID A で開き直し、`@watch_interval_ms` ごとに一覧を出し続ける
      （この間にリセットや電源断を試す）
+
+  ## get しないモード（`mix flash_idle`）
+
+  コンパイル時の環境変数 `ZID_CHECK_MODE=idle` で切り替える（`mix flash_idle` が
+  設定する）。ZID A で開いて 1 回だけ `@/*/router` を get したあと、
+  `@idle_ms` の間 Zenoh の関数を一切呼ばずに待ち、`@idle_report_ms` ごとに経過時間と
+  空きメモリだけを出す。そのあと 1 回 get して結果を出し、これを繰り返す。
+  get の外で zenoh-pico のタスクが動いていれば keep-alive が送られ、ルーターは
+  セッションを閉じないはず（設計メモ 2.3 の 6 回目）。
   """
 
   alias Esp32ZidCheck.{Net, Zid}
@@ -31,7 +40,21 @@ defmodule Esp32ZidCheck do
   @open_retry_ms 1_000
   @watch_interval_ms 10_000
 
+  # get しないモードで、Zenoh の関数を呼ばずに待つ時間と、その間の表示の間隔
+  @idle_ms 60_000
+  @idle_report_ms 5_000
+
+  # "full"（確認 1〜7）か "idle"（get しないモード）。コンパイル時に決まる
+  @mode System.get_env("ZID_CHECK_MODE", "full")
+
   def start do
+    case @mode do
+      "idle" -> start_idle()
+      _ -> start_full()
+    end
+  end
+
+  defp start_full do
     t0 = now()
     IO.puts("=== bns ZID check (router #{Net.router()}) ===")
     heap("boot")
@@ -232,6 +255,54 @@ defmodule Esp32ZidCheck do
 
     :timer.sleep(@watch_interval_ms)
     watch(session, t0)
+  end
+
+  # --- get しないモード ---
+
+  defp start_idle do
+    t0 = now()
+    IO.puts("=== bns ZID check: idle mode, no get (router #{Net.router()}) ===")
+    heap("boot")
+
+    :ok = Net.connect_wifi()
+    log(t0, "WiFi ready")
+
+    section("open with ZID A #{@zid_a} (on router: #{Zid.pico_display(@zid_a)})")
+    # open_usable は開いた直後に 1 回だけ get する
+    session = open_usable(@zid_a, t0)
+    idle_cycle(session, t0, 1)
+  end
+
+  defp idle_cycle(session, t0, round) do
+    section("round #{round}: no Zenoh calls for #{div(@idle_ms, 1000)} s")
+    idle_wait(t0, now() + @idle_ms)
+
+    case router_get(session) do
+      {:ok, payload, ms} ->
+        peers = Zid.peers(payload)
+
+        log(
+          t0,
+          "get after idle: ok in #{ms} ms, #{length(peers)} sessions, " <>
+            "self listed: #{Zid.pico_display(@zid_a) in peers}"
+        )
+
+      {:error, error, ms} ->
+        log(t0, "get after idle: #{inspect(error)} in #{ms} ms")
+    end
+
+    idle_cycle(session, t0, round + 1)
+  end
+
+  # Zenoh の関数を呼ばずに、deadline まで @idle_report_ms ごとに表示だけする
+  defp idle_wait(t0, deadline) do
+    left = deadline - now()
+
+    if left > 0 do
+      :timer.sleep(min(left, @idle_report_ms))
+      log(t0, "idle, #{heap_text()}")
+      idle_wait(t0, deadline)
+    end
   end
 
   # --- 表示 ---
