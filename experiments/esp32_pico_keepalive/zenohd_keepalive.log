@@ -1,0 +1,5 @@
+[2m2026-12-09T09:17:49.030827Z[0m [32m INFO[0m main ThreadId(01) [2mzenohd[0m[2m:[0m zenohd v1.10.2 built with rustc 1.97.1 (8bab26f4f 2026-07-14)
+
+thread 'main' (10580413) panicked at zenohd/src/main.rs:113:34:
+Failed to load config file: No such file or directory (os error 2) at commons/zenoh-config/src/lib.rs:1507.
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
