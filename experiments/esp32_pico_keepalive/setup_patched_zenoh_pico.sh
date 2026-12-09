@@ -4,14 +4,14 @@
 #
 # 使い方:
 #   ./setup_patched_zenoh_pico.sh                 # 既定の組（下の DEFAULT_PATCHES）
-#   ./setup_patched_zenoh_pico.sh pr1361_espidf_tcp_timeouts uuid_standard_format
+#   ./setup_patched_zenoh_pico.sh tcp_esp32_rcvtimeo uuid_standard_format   # 9〜11 回目の組
 #
 # 引数は patches/ の下のファイル名から .patch を除いたもの。
 # tcp_esp32_rcvtimeo と pr1361_espidf_tcp_timeouts は同じ箇所を直すので、
 # どちらか一方だけを使う。作り直すときは zenoh-pico-patched/ を消してから実行する。
 set -eu
 cd "$(dirname "$0")"
-DEFAULT_PATCHES="tcp_esp32_rcvtimeo uuid_standard_format"
+DEFAULT_PATCHES="pr1361_espidf_tcp_timeouts uuid_standard_format"
 SRC="${ZENOHEX_PICO_DIR:-$HOME/git/atomvm/zenohex_pico}/zenoh-pico"
 DST=zenoh-pico-patched
 if [ -e "$DST" ]; then

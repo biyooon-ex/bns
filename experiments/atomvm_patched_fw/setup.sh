@@ -26,7 +26,8 @@ git -c advice.detachedHead=false clone -q "$ZENOH_PICO_SRC" zenohex_pico/zenoh-p
 git -C zenohex_pico/zenoh-pico -c advice.detachedHead=false checkout -q "$(git -C "$ZENOH_PICO_SRC" rev-parse HEAD)"
 # 当てる修正（../esp32_pico_keepalive/patches/ の下のファイル名から .patch を除いたもの）。
 # tcp_esp32_rcvtimeo と pr1361_espidf_tcp_timeouts は同じ箇所を直すので、どちらか一方。
-ZP_PATCHES="${ZP_PATCHES:-tcp_esp32_rcvtimeo uuid_standard_format}"
+# 既定は、upstream に入る予定の形（PR #1361 の差分と、PR #1272 と同じ UUID の修正）。
+ZP_PATCHES="${ZP_PATCHES:-pr1361_espidf_tcp_timeouts uuid_standard_format}"
 for name in $ZP_PATCHES; do
   git -C zenohex_pico/zenoh-pico apply "$PATCHES/$name.patch"
   echo "applied $name"

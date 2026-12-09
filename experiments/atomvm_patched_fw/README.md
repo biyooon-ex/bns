@@ -16,7 +16,7 @@ AtomVM + zenohex_pico でも keep-alive の問題が直るかを確かめます�
 | --- | --- | --- |
 | AtomVM | v0.7.0-beta.0 | GitHub（zenohex_pico alpha.5 の FOR_DEVELOPERS.md の指定） |
 | zenohex_pico の C の部分 | v0.1.0-alpha.5 | GitHub |
-| zenoh-pico | 1.10.2（6a881c21）＋修正 | `~/git/atomvm/zenohex_pico/zenoh-pico` を複製して修正を当てる |
+| zenoh-pico | 1.10.2（6a881c21）＋修正（`ZP_PATCHES`） | `~/git/atomvm/zenohex_pico/zenoh-pico` を複製して修正を当てる |
 | パーティション | factory 2 MB | zenohex_pico の issue #15 と同じ（[partitions.patch](partitions.patch)） |
 | sdkconfig | `LWIP_IPV6=y`、`ESP_MAIN_TASK_STACK_SIZE=8192` | FOR_DEVELOPERS.md と同じ |
 
@@ -33,9 +33,16 @@ AtomVM + zenohex_pico でも keep-alive の問題が直るかを確かめます�
 設計メモ 2.3 の「10 回目」。
 
 `setup.sh` は `../esp32_pico_keepalive/patches/` の修正のうち、環境変数
-`ZP_PATCHES` に挙げたもの（既定は `tcp_esp32_rcvtimeo uuid_standard_format`）を当てます。
-10 回目にビルドしたときは受信の時間切れの修正（`tcp_esp32_rcvtimeo`）だけでした。
-今 `setup.sh` から作り直すと、UUID の読み違いの修正も入ります。
+`ZP_PATCHES` に挙げたものを当てます。既定は `pr1361_espidf_tcp_timeouts uuid_standard_format`
+で、upstream に入る予定の形（zenoh-pico の PR #1361 の差分と、PR #1272 と同じ UUID の
+修正）です。どちらも ESP32 単体で確かめてあります（設計メモ 2.3 の 11・12 回目）。
+
+10 回目にビルドしたときは、受信の時間切れの修正（`tcp_esp32_rcvtimeo`）だけでした。
+その組で作り直すときは次のようにします。
+
+```sh
+ZP_PATCHES=tcp_esp32_rcvtimeo ./setup.sh
+```
 
 ## 作り方
 

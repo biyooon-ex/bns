@@ -149,11 +149,15 @@ Homebrew の `python@3.14` を使っています。Homebrew から `python@3.14`
 [CMakeLists.txt](CMakeLists.txt) の `PATCHED_ZENOH_PICO` が ON（既定）のときは、
 このディレクトリの `zenoh-pico-patched/`（git には入れない）を使います。最初に
 1 回、次で作ります。`~/git/atomvm/zenohex_pico/zenoh-pico` を手元に複製して
-`patches/` の修正（受信の時間切れと UUID の読み違い）を当てるだけで、元の
-チェックアウトは書き換えません。
+`patches/` の修正を当てるだけで、元のチェックアウトは書き換えません。既定の組は
+upstream に入る予定の形（PR #1361 の差分と UUID の修正）です。9〜11 回目の組
+（私たちの受信の時間切れの修正と UUID の修正）にするときは、引数で選びます。
 
 ```sh
-./setup_patched_zenoh_pico.sh
+cd ~/git/bns/experiments/esp32_pico_keepalive
+rm -rf zenoh-pico-patched
+./setup_patched_zenoh_pico.sh                                            # 既定の組
+./setup_patched_zenoh_pico.sh tcp_esp32_rcvtimeo uuid_standard_format    # 9〜11 回目の組
 ```
 
 元の zenoh-pico で動かすときは、`idf.py -DPATCHED_ZENOH_PICO=OFF fullclean build`
