@@ -19,7 +19,7 @@ endif()
 
 # zenoh-pico のログの量（"" / ERROR / WARN / INFO / DEBUG）。zenoh-pico の
 # CMakeLists.txt が読む。変えたら idf.py fullclean してからビルドする。
-set(ZENOH_LOG "DEBUG" CACHE STRING "zenoh-pico のログの量" FORCE)
+set(ZENOH_LOG "INFO" CACHE STRING "zenoh-pico のログの量" FORCE)
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(pico_keepalive)

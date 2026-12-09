@@ -68,6 +68,46 @@ get する。
 get のあとの間隔も約 7 秒で lease の 10 秒に収まった。原因は `tcp_esp32.c` の
 受信の時間切れが無いことで、この修正で直る（設計メモ 2.3 の「9 回目」）。
 
+今の版（11 回目）は、UUID の読み違いの修正
+（[patches/uuid_standard_format.patch](patches/uuid_standard_format.patch)。
+`_z_uuid_to_bytes` の `i == 18` を `i == 20` にする。upstream の PR #1272 と同じ）も
+当て、ZID を標準の 8-4-4-4-12 の形（`01234567-89ab-cdef-0123-456789abcdef`）で与える。
+
+| 11 回目にルーターから見える ZID | わかること |
+| --- | --- |
+| `efcdab8967452301efcdab8967452301` | UUID の修正で、標準の形を正しく読めるようになった |
+| `efcdab8967450301efcdab8967452301` | 修正が効いていない（10 バイト目が 0x03 のまま） |
+
+**11 回目の結果（2026-12-09）**: ルーターから `efcdab8967452301efcdab8967452301` に
+見えた。UUID の修正で、標準の形を正しく読めるようになった（設計メモ 2.3 の
+「11 回目」）。
+
+今の版（12 回目）は、受信の時間切れの修正（`tcp_esp32_rcvtimeo`）の代わりに、upstream の
+PR #1361 の差分全体（[patches/pr1361_espidf_tcp_timeouts.patch](patches/pr1361_espidf_tcp_timeouts.patch)。
+`SO_RCVTIMEO`、`SO_SNDTIMEO` 1 秒、時間切れ付きの `connect()`、`accept()` 側の時間切れ）
+と UUID の修正を当てる。
+
+```sh
+rm -rf zenoh-pico-patched
+./setup_patched_zenoh_pico.sh pr1361_espidf_tcp_timeouts uuid_standard_format
+idf.py fullclean build
+```
+
+zenoh-pico のログは INFO にした（DEBUG の大量の表示で、CPU を取られたかどうかが
+見えにくくならないように）。シリアルには `z_open` にかかった時間と、5 秒ごとの表示が
+100 ms 以上遅れたとき（`LATE by … ms`）を出す。
+
+| 12 回目で見ること | 期待 |
+| --- | --- |
+| `session open in … ms` | 開ける（`connect()` の時間切れは 100 ms なので、Wi-Fi で間に合うか） |
+| 20 秒おきの get のあと | 切れない（9 回目と同じ） |
+| 途中で zenohd を起動し直す | zenoh-pico が自分でつなぎ直す。`LATE` がどれだけ出るか（PR #1361 のコメントにある、ルーターの再起動で CPU を使い切る問題） |
+
+**12 回目の結果（2026-12-09）**: `z_open` は 30 ms。get を 12 回しても切れなかった。
+zenohd を起動し直すと 0.5 秒後につなぎ直し、`LATE` は一度も出なかった。開いた直後の
+「expired after 4ms」は、前の起動の同じ ZID のセッションがルーターに残っていたためで、
+PR とは関係ない（設計メモ 2.3 の「12 回目」）。
+
 ## 中身
 
 - zenoh-pico は、CoreS3 の AtomVM に入っているのと同じもの
@@ -109,7 +149,8 @@ Homebrew の `python@3.14` を使っています。Homebrew から `python@3.14`
 [CMakeLists.txt](CMakeLists.txt) の `PATCHED_ZENOH_PICO` が ON（既定）のときは、
 このディレクトリの `zenoh-pico-patched/`（git には入れない）を使います。最初に
 1 回、次で作ります。`~/git/atomvm/zenohex_pico/zenoh-pico` を手元に複製して
-`patches/` の修正を当てるだけで、元のチェックアウトは書き換えません。
+`patches/` の修正（受信の時間切れと UUID の読み違い）を当てるだけで、元の
+チェックアウトは書き換えません。
 
 ```sh
 ./setup_patched_zenoh_pico.sh

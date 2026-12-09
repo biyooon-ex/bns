@@ -11,12 +11,19 @@
 //   9 回目は、受信の時間切れを足した zenoh-pico（CMakeLists.txt の
 //   PATCHED_ZENOH_PICO）で、いちばん切れやすい「開いた直後の get」から始め、
 //   20 秒おきに get して、切れなくなったかを確かめる。
+// - 12 回目は、受信の時間切れの修正の代わりに upstream の PR #1361 の差分全体
+//   （patches/pr1361_espidf_tcp_timeouts.patch）を当てて、同じ動きを確かめる。
+//   途中で zenohd を起動し直し、つなぎ直しと、そのときに CPU を取られないかも見る。
+// - 11 回目は、UUID の読み違いも直した zenoh-pico（patches/uuid_standard_format.patch）
+//   で、ZID を標準の 8-4-4-4-12 の形で与え、ルーター上で期待どおりに見えるかを
+//   確かめる。
 //
 // - Wi-Fi の SSID とパスワードは、AtomVM が使う NVS（名前空間 "atomvm"、キー
 //   "sta_ssid" / "sta_psk"）から読む。CoreS3 にはすでに入っているので、
 //   ソースにパスワードを書かなくてよい。
-// - ZID は、zenoh-pico の UUID の読み違いの影響を受けない形で与え、ルーター上で
-//   1111...1111（32 桁）に見えるようにする。
+// - ZID は SESSION_ZID で与える。10 回目までは、zenoh-pico の UUID の読み違いを
+//   打ち消す形（8-4-4-2-14）で与え、ルーター上で 1111...1111（32 桁）に見えるように
+//   していた。
 
 #include <esp_event.h>
 #include <esp_log.h>
@@ -37,9 +44,12 @@
 // 接続先の zenohd（esp32_zid_check と同じ Mac）
 #define ROUTER "tcp/192.168.10.110:7447"
 
-// 4 つ目のハイフンを 2 桁前にずらした形（zenoh-pico の読み違いを打ち消す）。
-// ルーターからは 11111111111111111111111111111111 に見える。
-#define SESSION_ZID "11111111-1111-1111-11-11111111111111"
+// 標準の 8-4-4-4-12 の形（11 回目）。UUID の読み違いを直した zenoh-pico なら、
+// ルーターからは SESSION_ZID_ON_ROUTER に見える（バイトを逆順に並べた 16 進）。
+// 直していなければ efcdab8967450301efcdab8967452301 に見える（10 バイト目が 0x03）。
+// 10 回目までは "11111111-1111-1111-11-11111111111111"（ルーターでは 1 が 32 個）。
+#define SESSION_ZID "01234567-89ab-cdef-0123-456789abcdef"
+#define SESSION_ZID_ON_ROUTER "efcdab8967452301efcdab8967452301"
 
 // 1: get してから待つ、を繰り返す。0: 開いたあと何もしない
 #define DO_GET 1
@@ -154,11 +164,20 @@ static void do_get(const z_loaned_session_t *s) {
            (long long)((esp_timer_get_time() - started) / 1000), s_reply_count, (unsigned)s_reply_bytes);
 }
 
+// 何もしない間、REPORT_INTERVAL_MS ごとに表示する。この表示のタスク（優先度 1）が
+// zenoh-pico の executor（優先度 configMAX_PRIORITIES/2）に CPU を取られると、
+// 表示の間隔が延びる。延びたら LATE と出す（12 回目。ルーターの再起動のとき）。
 static void idle(int64_t ms) {
     int64_t deadline = esp_timer_get_time() + ms * 1000;
     while (esp_timer_get_time() < deadline) {
+        int64_t before = esp_timer_get_time();
         vTaskDelay(pdMS_TO_TICKS(REPORT_INTERVAL_MS));
-        printf("[%.1f s] idle, free heap %u B\n", uptime_s(), (unsigned)esp_get_free_heap_size());
+        int64_t late_ms = (esp_timer_get_time() - before) / 1000 - REPORT_INTERVAL_MS;
+        printf("[%.1f s] idle, free heap %u B%s", uptime_s(), (unsigned)esp_get_free_heap_size(),
+               late_ms > 100 ? "" : "\n");
+        if (late_ms > 100) {
+            printf(", LATE by %lld ms\n", (long long)late_ms);
+        }
     }
 }
 
@@ -198,12 +217,15 @@ void app_main(void) {
 
     // zenohex_pico の ESP32 版と同じく、オプションは NULL（既定）で開く
     z_owned_session_t s;
+    int64_t open_started = esp_timer_get_time();
     z_result_t ret = z_open(&s, z_move(config), NULL);
+    long long open_ms = (long long)((esp_timer_get_time() - open_started) / 1000);
     if (ret < 0) {
-        printf("[%.1f s] z_open failed: %d\n", uptime_s(), (int)ret);
+        printf("[%.1f s] z_open failed after %lld ms: %d\n", uptime_s(), open_ms, (int)ret);
         halt("cannot open session");
     }
-    printf("[%.1f s] session open, ZID on router: 11111111111111111111111111111111\n", uptime_s());
+    printf("[%.1f s] session open in %lld ms with ZID %s, expected on router: %s\n", uptime_s(), open_ms,
+           SESSION_ZID, SESSION_ZID_ON_ROUTER);
 
 #if DO_GET
     s_get_done = xSemaphoreCreateBinary();

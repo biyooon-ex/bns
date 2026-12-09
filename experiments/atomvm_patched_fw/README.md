@@ -32,6 +32,11 @@ AtomVM + zenohex_pico でも keep-alive の問題が直るかを確かめます�
 その間に get を 5 回した（修正前は get のたびに 10 秒後に切れていた）。詳しくは
 設計メモ 2.3 の「10 回目」。
 
+`setup.sh` は `../esp32_pico_keepalive/patches/` の修正のうち、環境変数
+`ZP_PATCHES` に挙げたもの（既定は `tcp_esp32_rcvtimeo uuid_standard_format`）を当てます。
+10 回目にビルドしたときは受信の時間切れの修正（`tcp_esp32_rcvtimeo`）だけでした。
+今 `setup.sh` から作り直すと、UUID の読み違いの修正も入ります。
+
 ## 作り方
 
 ```sh

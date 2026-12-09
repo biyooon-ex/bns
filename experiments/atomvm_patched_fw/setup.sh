@@ -24,9 +24,12 @@ git -c advice.detachedHead=false clone -q --depth 1 --branch v0.1.0-alpha.5 \
 # zenoh_pico_component は ../../zenoh-pico を見るので、そこに直した zenoh-pico を置く
 git -c advice.detachedHead=false clone -q "$ZENOH_PICO_SRC" zenohex_pico/zenoh-pico
 git -C zenohex_pico/zenoh-pico -c advice.detachedHead=false checkout -q "$(git -C "$ZENOH_PICO_SRC" rev-parse HEAD)"
-for p in "$PATCHES"/*.patch; do
-  git -C zenohex_pico/zenoh-pico apply "$p"
-  echo "applied $(basename "$p")"
+# 当てる修正（../esp32_pico_keepalive/patches/ の下のファイル名から .patch を除いたもの）。
+# tcp_esp32_rcvtimeo と pr1361_espidf_tcp_timeouts は同じ箇所を直すので、どちらか一方。
+ZP_PATCHES="${ZP_PATCHES:-tcp_esp32_rcvtimeo uuid_standard_format}"
+for name in $ZP_PATCHES; do
+  git -C zenohex_pico/zenoh-pico apply "$PATCHES/$name.patch"
+  echo "applied $name"
 done
 
 # リリースと同じパーティション（factory 2 MB。zenohex_pico の issue #15）
