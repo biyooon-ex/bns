@@ -14,6 +14,7 @@ defmodule Bns.Zenoh do
   | `get/4` | `Session.get/4` | `Session.get/4` |
   | `delete/3` | `Session.delete/3` | not available: `{:error, :unsupported}` |
   | `zid/2` | `Session.info/1` | not available: `{:error, :unsupported}` |
+  | `watch/5` | subscriber | polling with get |
 
   The first argument, `impl`, is the library module: `Zenohex` or
   `ZenohexPico`. `default_impl/0` picks ZenohexPico on AtomVM and Zenohex on
@@ -29,6 +30,8 @@ defmodule Bns.Zenoh do
   - `delete/3` and `zid/2` give `{:error, :unsupported}` on ZenohexPico,
     until ZenohexPico has them.
   - `zid/2` gives the ZID in router form (see `Bns.Zid`).
+  - `watch/5` tells the same messages on both libraries; see its
+    documentation.
   """
 
   # The application brings one of the two libraries, not both.
@@ -85,6 +88,47 @@ defmodule Bns.Zenoh do
   def zid(ZenohexPico, _session), do: {:error, :unsupported}
 
   @doc """
+  Watches the values under `key_expr` and tells `pid` about them (decision 32).
+
+  `pid` gets the current values once, then each newer value, as
+
+      {:zenoh_watch, ref, %{key_expr: k, payload: p, timestamp: t}}
+
+  The same value (key and timestamp) is not told twice. Values in between may
+  be skipped. Deletions are not told. The watch stops on `unwatch/1` or when
+  `pid` exits.
+
+  On Zenohex a subscriber does the work and the options are ignored. On
+  ZenohexPico, which has no subscriber, a process polls with get:
+
+  - `:poll_interval_ms` (1000) — from the end of one get to the start of the
+    next. Change it later with `set_poll_interval/2`.
+  - `:poll_get_timeout_ms` (500) — timeout of each get. On AtomVM it also
+    bounds how long a get blocks a scheduler thread when zenohd is out of
+    reach.
+
+  On ESP32, polling needs the AtomVM firmware with the patched zenoh-pico
+  (design notes, decision 25); without it the router drops the session about
+  10 s after each get.
+  """
+  @spec watch(impl(), session(), binary(), pid(), keyword()) ::
+          {:ok, Bns.Zenoh.Watch.ref()} | {:error, term()}
+  def watch(impl, session, key_expr, pid, opts \\ []),
+    do: Bns.Zenoh.Watch.start(impl, session, key_expr, pid, opts)
+
+  @doc "Stops a watch. `:ok` also if it has already stopped."
+  @spec unwatch(Bns.Zenoh.Watch.ref()) :: :ok
+  def unwatch(ref), do: Bns.Zenoh.Watch.stop(ref)
+
+  @doc """
+  Changes the polling interval of a ZenohexPico watch, from the next round.
+  Does nothing on Zenohex and gives `:ok`. `{:error, :not_found}` if the
+  watch has stopped.
+  """
+  @spec set_poll_interval(Bns.Zenoh.Watch.ref(), pos_integer()) :: :ok | {:error, term()}
+  def set_poll_interval(ref, ms), do: Bns.Zenoh.Watch.set_poll_interval(ref, ms)
+
+  @doc """
   The time part of a Zenoh timestamp `"<RFC 3339>/<ZID>"`.
 
   Both libraries write the time with 9 fractional digits in UTC (`Z`), so
@@ -102,7 +146,7 @@ defmodule Bns.Zenoh do
   # {:ok, []}: "native/zenohex_nif/src/session.rs:405: channel is empty and closed".
   @no_replies "channel is empty and closed"
 
-  defp normalize_get({:ok, replies}), do: {:ok, Enum.flat_map(replies, &to_sample/1)}
+  defp normalize_get({:ok, replies}), do: {:ok, Enum.flat_map(replies, &to_samples/1)}
 
   defp normalize_get({:error, reason} = error) when is_binary(reason) do
     if :binary.match(reason, @no_replies) == :nomatch, do: error, else: {:ok, []}
@@ -110,9 +154,12 @@ defmodule Bns.Zenoh do
 
   defp normalize_get(error), do: error
 
-  defp to_sample(%{kind: :put, key_expr: key, payload: payload} = s)
-       when is_binary(key) and is_binary(payload),
-       do: [%{key_expr: key, payload: payload, timestamp: Map.get(s, :timestamp)}]
+  # A reply or a subscriber's sample of either library as [sample()], or []
+  # for errors and deletions.
+  @doc false
+  def to_samples(%{kind: :put, key_expr: key, payload: payload} = s)
+      when is_binary(key) and is_binary(payload),
+      do: [%{key_expr: key, payload: payload, timestamp: Map.get(s, :timestamp)}]
 
-  defp to_sample(_), do: []
+  def to_samples(_), do: []
 end

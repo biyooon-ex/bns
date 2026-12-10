@@ -193,9 +193,27 @@ public API that other libraries may use. The first argument is `Zenohex` or
 | `get(impl, session, selector, timeout)` | yes | yes |
 | `delete(impl, session, key)` | yes | `{:error, :unsupported}` |
 | `zid(impl, session)` | yes | `{:error, :unsupported}` |
+| `watch(impl, session, key_expr, pid, opts)` | subscriber | polling with get |
+| `unwatch(ref)` | yes | yes |
+| `set_poll_interval(ref, ms)` | does nothing | yes |
 
 `get/4` gives `{:ok, [%{key_expr: k, payload: p, timestamp: t}]}` with only
 the `:put` replies, and `{:ok, []}` when nobody answers, on both libraries.
+
+`watch/5` tells `pid` the current values under `key_expr` once, then each
+newer value, as `{:zenoh_watch, ref, %{key_expr: k, payload: p, timestamp: t}}`.
+The same value is not told twice; values in between may be skipped; deletions
+are not told. It stops on `unwatch/1` or when `pid` exits. On ZenohexPico,
+`:poll_interval_ms` (1000, from the end of one get to the start of the next)
+and `:poll_get_timeout_ms` (500) set the polling.
+
+```elixir
+{:ok, ref} = Bns.Zenoh.watch(ZenohexPico, session, "app/inbox/**", self())
+
+receive do
+  {:zenoh_watch, ^ref, %{key_expr: key, payload: payload}} -> {key, payload}
+end
+```
 
 ## How the buid is made
 
@@ -216,6 +234,8 @@ so the router drops the session about 10 s after each get. Until the upstream
 fix (zenoh-pico PR #1361) is released, use an AtomVM firmware built with the
 patched zenoh-pico. See
 [experiments/atomvm_patched_fw](experiments/atomvm_patched_fw/).
+`Bns.Zenoh.watch/5` on ZenohexPico polls with get, so it needs that firmware
+too.
 
 ## Development
 
@@ -430,10 +450,28 @@ BEAM は、名前を引くだけです。
 | `get(impl, session, selector, timeout)` | 使える | 使える |
 | `delete(impl, session, key)` | 使える | `{:error, :unsupported}` |
 | `zid(impl, session)` | 使える | `{:error, :unsupported}` |
+| `watch(impl, session, key_expr, pid, opts)` | subscriber | get でポーリング |
+| `unwatch(ref)` | 使える | 使える |
+| `set_poll_interval(ref, ms)` | 何もしない | 使える |
 
 `get/4` は、どちらのライブラリでも `:put` の返答だけを
 `{:ok, [%{key_expr: k, payload: p, timestamp: t}]}` で返し、誰も答えなければ
 `{:ok, []}` を返します。
+
+`watch/5` は、`key_expr` に当たる今の値を一度、その後は新しい値を、
+`{:zenoh_watch, ref, %{key_expr: k, payload: p, timestamp: t}}` で `pid` に
+知らせます。同じ値は二度知らせません。間の値は抜けることがあります。delete は
+知らせません。`unwatch/1` を呼ぶか、`pid` のプロセスが終わると止まります。
+ZenohexPico では `:poll_interval_ms`（1000。前の get が終わってから次の get を
+始めるまで）と `:poll_get_timeout_ms`（500）でポーリングを決めます。
+
+```elixir
+{:ok, ref} = Bns.Zenoh.watch(ZenohexPico, session, "app/inbox/**", self())
+
+receive do
+  {:zenoh_watch, ^ref, %{key_expr: key, payload: payload}} -> {key, payload}
+end
+```
 
 ## buid の作り方
 
@@ -454,6 +492,8 @@ get のたびに約 10 秒後にルーターからセッションを切られま
 （zenoh-pico の PR #1361）が出るまでは、修正を当てた zenoh-pico でビルドした
 AtomVM のファームウェアを使ってください。作り方は
 [experiments/atomvm_patched_fw](experiments/atomvm_patched_fw/) にあります。
+ZenohexPico での `Bns.Zenoh.watch/5` は get でポーリングするので、このファーム
+ウェアが必要です。
 
 ## 開発
 

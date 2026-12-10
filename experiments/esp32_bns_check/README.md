@@ -79,6 +79,40 @@ cd ~/git/bns && mix run ~/git/bns/experiments/esp32_bns_check/mac_node.exs
 cd ~/git/bns && mix run ~/git/bns/experiments/esp32_bns_check/mac_node.exs cores3
 ```
 
+### 4. Supervisor と watch の確認（2026-12-11 に追加、ターミナル 4）
+
+2026-12-11 から、アプリは `one_for_all` の Supervisor の下に
+`ZenohSession`（セッションを持つ）、bns（`:session` と `:zid` を `{M, F, A}` で
+渡す）、`Inbox`（`Bns.Zenoh.watch/5` で `bns/check/inbox/**` を見る）を並べて
+起動します（bns の決定 30、32）。手順 1〜3 はそのままで、Mac から値を書きます。
+
+```sh
+cd ~/git/bns && mix run ~/git/bns/experiments/esp32_bns_check/mac_feed.exs msg hello
+cd ~/git/bns && mix run ~/git/bns/experiments/esp32_bns_check/mac_feed.exs burst 10 100
+cd ~/git/bns && mix run ~/git/bns/experiments/esp32_bns_check/mac_feed.exs delete msg
+cd ~/git/bns && mix run ~/git/bns/experiments/esp32_bns_check/mac_feed.exs interval 200
+cd ~/git/bns && mix run ~/git/bns/experiments/esp32_bns_check/mac_feed.exs kill
+```
+
+期待すること:
+
+1. 起動時に `[session] opened`、`bns started`、`[inbox] watching ...` が出て、
+   状態が `:registered` になる（AtomVM の `Supervisor` が `{Bns, opts}` と MFA で
+   動く）。zenohd に前の値が残っていれば、`(already there)` 付きで一度だけ出る。
+2. `msg hello` が約 1 秒以内に `[inbox] bns/check/inbox/msg = "hello"` で出る。
+   同じ値は二度出ない。
+3. `burst 10 100`（100 ms ごとに 1〜10）は、間隔 1000 ms では途中が抜けて、
+   最後の `"10"` は必ず出る。
+4. `delete msg` は何も出ない。
+5. `interval 200` のあと、`burst 10 100` の抜けが減る（次の回から 200 ms）。
+6. `kill` で `[session] opened` が新しい ZID で出直し、bns が新しいセッションで
+   `:registered` に戻り、watch も続く（`kill` 自体は `(already there)` になり、
+   繰り返し kill されない）。
+7. 空きメモリが watch を足す前（約 103,500 バイト）からどれだけ減るか。
+
+Mac で同じキーを Zenohex で watch して比べるときは
+`cd ~/git/bns && mix run ~/git/bns/experiments/esp32_bns_check/mac_feed.exs watch`。
+
 ## 結果
 
 2026-12-10 に実行した。詳しくは設計メモ（`docs/design_notes.md`）の 7.4

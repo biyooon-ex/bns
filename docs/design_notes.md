@@ -1331,3 +1331,34 @@ eth0 は 192.168.10.7 の固定。Mac の zenohd（192.168.10.110:7447）につ�
   再起動後も `:registered` になった。
 - 起動のあと NTP で時計が大きく進んだ（ログの時刻が 21:00 から 10:07 に飛んだ）が、
   bns はレコードの新旧を zenohd のタイムスタンプで比べるので影響しない。
+
+### 7.7 migsvtree の依頼の実装（2026-12-11、決定 30〜33）
+
+- **MFA（30）**: `Bns.Server.init` で、`{M, F, A}`（M と F がアトム、A がリスト）
+  なら `apply` する。セッションはどちらのライブラリでも reference なので、値と
+  取り違えない。`:zid` は apply した結果を今までと同じく `normalize_zid` に通す。
+  `Bns.child_spec/1` は `type: :worker`、`restart: :permanent` を書き出している
+  （AtomVM の `supervisor` で既定値に頼らないため）。テストでは、セッションを持つ
+  プロセスと bns を `one_for_all` の下に置き、持つ側を kill すると、bns が新しい
+  セッションで同じ buid のまま `:registered` に戻ることを両方の実装で確かめた。
+- **watch（32）**: `Bns.Zenoh.Watch` の GenServer が 1 つの watch を受け持つ。
+  `ref` はそのプロセスの pid（型は opaque）。`GenServer.start`（リンクしない）で
+  起動し、`pid` を monitor する。
+  - 最初の get は `init` の中で行う。失敗したら `watch` が `{:error, reason}` を
+    返す。ZenohexPico のポーリング中の get の失敗は、次の回にやり直す。
+  - 知らせるかどうかは、キーごとに最後に知らせた値と比べて決める
+    （`Watch.newer?/2`）。タイムスタンプの時刻部分が新しければ知らせ、古ければ
+    捨て、同じ時刻なら文字列全体（ZID の部分）が違うときだけ知らせる。
+    タイムスタンプが無い値は payload で比べる。古い値で戻ることもない。
+  - Zenohex の最初の get の時間切れは 1000 ms に固定（ポーリングの設定は無視
+    するため）。
+  - `set_poll_interval/2` は、すでに予約した回は変えず、その次から新しい間隔に
+    する。止まった watch には `{:error, :not_found}`。`unwatch/1` は止まった
+    watch にも `:ok`。
+  - AtomVM で使える関数か: `deps/atomvm/priv/funcs.txt`（AtomVM が持つ関数の
+    一覧）と bns の beam の imports を突き合わせた。足りないのは BEAM でだけ
+    通る `Bns.Buid` の経路と、`use GenServer` の既定のコールバックが使う
+    `erlang:phash2/2`（`Bns.Server` にもあり、ESP32 で動いている）だけ。
+  - Mac の zenohd で両方の実装を確かめた（今の値を一度、新しい値、delete を
+    知らせない、unwatch、pid の終了、`set_poll_interval`）。ESP32 での確認は
+    まだ（2026-12-11 の予定）。
