@@ -203,6 +203,13 @@ defmodule Bns.ServerTest do
     assert {:error, :invalid_blid} =
              Bns.Server.start_link(session: session, blid: "a/b", name: :bns_bad2)
 
+    assert {:error, :invalid_blid} =
+             Bns.Server.start_link(
+               session: session,
+               blid: "386066b2-b972-5297-8d92-81cd5464fe35",
+               name: :bns_bad4
+             )
+
     assert {:error, :zid_required} =
              Bns.Server.start_link(
                session: session,

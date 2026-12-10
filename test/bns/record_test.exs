@@ -26,6 +26,24 @@ defmodule Bns.RecordTest do
       refute Record.valid_name?("名前")
       refute Record.valid_name?(:atom)
     end
+
+    test "rejects names that have the form of a UUID, in either case (decision 33)" do
+      refute Record.valid_name?(@buid)
+      refute Record.valid_name?(String.upcase(@buid))
+      # One character off the UUID form is an ordinary name.
+      assert Record.valid_name?(@buid <> "0")
+      assert Record.valid_name?("g1234567-89ab-cdef-0123-456789abcdef")
+      assert Record.valid_name?("0123456789abcdef0123456789abcdef")
+    end
+  end
+
+  test "uuid?/1 accepts both cases and rejects other forms" do
+    assert Record.uuid?(@buid)
+    assert Record.uuid?("01234567-89AB-cdef-0123-456789ABCDEF")
+    refute Record.uuid?(@buid <> "0")
+    refute Record.uuid?("01234567-89ab-cdef-0123_456789abcdef")
+    refute Record.uuid?("g1234567-89ab-cdef-0123-456789abcdef")
+    refute Record.uuid?(nil)
   end
 
   test "valid_buid?/1 rejects missing hyphens, wrong length and non-hex" do

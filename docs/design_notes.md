@@ -837,7 +837,8 @@ bns 経由の発見を組み合わせる」形が現実的。
    - キーの中の buid は UUID の小文字、ハイフン付き（36 文字）。
 7. **名前に使える文字は `[a-zA-Z0-9_-]`、長さは 1〜63 文字、大文字と小文字は
    区別する**（2026-12-09、ユーザー決定）。Zenoh の区切り文字（`/`）や使えない
-   文字（`*` `$` `#` `?`）は入らない。先頭・末尾のハイフンも許す。
+   文字（`*` `$` `#` `?`）は入らない。先頭・末尾のハイフンも許す。UUID の形の
+   文字列は使えない（33 で追加）。
 8. **名前は今は 1 語。階層は後で `/` 区切りの命名規則として足す**（2026-12-09、
    ユーザー決定）。DNS の委任にあたるものは作らない。
 9. **型名は名前と同じ文字の規則（7）に従う。型名とその他の名前を字面で区別する
@@ -1005,6 +1006,73 @@ bns 経由の発見を組み合わせる」形が現実的。
     - 作者と確かめたこと（同じ打合せ）: 構造体は `ZenohexPico.Session.Info`。
       `zid` の表記は Zenohex に合わせる（ルーター上の表記。バイトを逆順にした
       16 進で、先頭の 0 を落とす）。Unix の版だけでなく AtomVM の版にも入れる。
+
+
+以下の 30〜33 は、migsvtree からの依頼（`~/git/mig/migsvtree/docs/bns_requests_handoff.md`、
+2026-12-11）を受けたもの。migsvtree を ESP32（AtomVM + ZenohexPico）と Nerves
+（Zenohex）の両方で動かすための変更。
+
+30. **`:session` と `:zid` は、値そのものに加えて `{M, F, A}` も受け付ける。
+    `Bns.child_spec/1` を用意し、Supervisor の子として起動できるようにする**
+    （2026-12-11、ユーザー決定。依頼 1）。
+    - `{M, F, A}` は bns の `init` で `apply(M, F, A)` を呼び、返り値をそのまま
+      ref / ZID として使う（`{:ok, _}` でくるまない）。
+    - アプリはセッションを開いて持つプロセスを `one_for_all` の部分木の先頭に置き、
+      その後ろに bns（と migsvtree）を普通の子として並べる。子の指定は起動の前に
+      固定されるので ref を書けないが、MFA なら起動のたびに取り直せる。AtomVM の
+      `supervisor` には `rest_for_one` が無いので `one_for_all` にする。
+    - 決定 26 の書き換え: セッションを開いたプロセスが `Bns.start_link/1` を呼ぶ
+      形（値を直接渡す）も残す。MFA の形では、bns はセッションを持つプロセスと
+      リンクしないが、そのプロセスが落ちると `one_for_all` で部分木ごと起動し直
+      され、bns は新しいセッションと ZID を MFA で取り直す。意図（セッションと
+      一緒に止まり、開き直したら書き直す）は同じ。
+    - `:zid` の MFA は ZenohexPico に `Session.info/1` が入るまでのもの（29）。
+31. **`Bns.Zenoh` を公開の API にする**（2026-12-11、ユーザー決定。依頼 2-a）。
+    migsvtree も Zenohex と ZenohexPico の違いの吸収に使う。互換性を保つ約束に
+    含めるのは、`put/4`、`get/4`、`delete/3`、`zid/2`、`default_impl/0`、
+    `timestamp_time/1` と、32 の `watch/5`、`unwatch/1`、`set_poll_interval/2`。
+    約束の中身として、get の返り値は `:put` の返答だけを
+    `%{key_expr:, payload:, timestamp:}` の map にしたもの、返答が無ければ
+    `{:ok, []}`、ZenohexPico の `delete/3` と `zid/2` は（入るまで）
+    `{:error, :unsupported}`、を明記する。3 つ目の利用者が出たら、`Bns.Zenoh`
+    ごと別のライブラリに切り出す。
+32. **`Bns.Zenoh.watch/5` と `unwatch/1` を足す**（2026-12-11、ユーザー決定。
+    依頼 2-b。20 で「あとで足す候補」としていたもの）。bns の名前の機能は今まで
+    どおり通知を使わない（20）。`watch` は Zenoh を使う側のための道具で、中身は
+    `Bns.Zenoh.Watch` に置く。
+    - `watch(impl, session, key_expr, pid, opts) :: {:ok, ref} | {:error, term()}`。
+      そのキー式に当たる Storage の今の値を一度知らせ、その後は新しい値を知らせる。
+      同じ値（キーとタイムスタンプの組）は二度知らせない。間の値は抜けることが
+      ある。subscribe とは意味が違うので名前を変えた。
+    - メッセージは両方の実装で
+      `{:zenoh_watch, ref, %{key_expr: k, payload: p, timestamp: t}}`。
+    - **知らせるのは put だけ**。delete は知らせない（ZenohexPico には delete が
+      無く、ポーリングではキーが消えたことを知る手段も無い。Zenohex の側でも
+      delete の Sample は捨てる）。
+    - Zenohex: 先に subscribe してから get する（逆順だと間の put を取りこぼす）。
+      両方で拾ったものはキーとタイムスタンプで重複として捨てる。subscriber に
+      届く Sample にも、ルーターが付けたタイムスタンプがあり、Storage の get の値と
+      同じだった（2026-12-11 に手元の zenohd で確認。2.3 の「pub/sub の例では
+      `timestamp: nil`」はルーターを通らない例だったと思われる）。ポーリングの
+      設定は無視する。
+    - ZenohexPico: ポーリング役のプロセスが間隔ごとに get し、キーごとに前回の
+      タイムスタンプを覚えて、新しいものだけを知らせる。
+      - `poll_interval_ms:` **既定 1000 ms**。前の get が終わってから次の get を
+        始めるまでを数える。ESP32 の get は 1 回約 100 ms なので、依頼書の案
+        （100 ms）ではポーリング役が時間の半分ほど NIF の中で止まるため。
+      - `poll_get_timeout_ms:` 既定 500 ms。zenohd に届かないときにスケジューラの
+        スレッドが止まる時間の上限になる。
+      - `set_poll_interval(ref, ms)` で実行中に間隔を変えられる（次の回から）。
+        Zenohex の watch では何もしない（`:ok`）。
+      - ESP32 では、keep-alive を直した zenoh-pico のファームウェアが前提（25）。
+        修正前は get のたびに 10 秒後にセッションが切られる。
+    - `unwatch(ref)` で止める。`pid` のプロセスが落ちたら自動で止まる。
+33. **UUID の形の文字列は blid にできない**（2026-12-11、ユーザー決定。依頼 3。
+    7 への追加）。8-4-4-4-12 の 16 進とハイフン（大文字・小文字を問わない）の
+    形は、`[a-zA-Z0-9_-]` の規則に合っていても拒む（`{:error, :invalid_blid}`）。
+    これで「UUID の形なら buid、それ以外は blid」と必ず判定できる。判定する
+    関数を `Bns.uuid?/1` として公開する（中身は `Bns.Record.uuid?/1`。AtomVM に
+    `Regex` が無いのでバイナリのパターンマッチ）。
 
 ### 次に決めること（2026-12-10 の時点）
 

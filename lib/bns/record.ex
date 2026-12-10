@@ -22,7 +22,7 @@ defmodule Bns.Record do
   @prefix "bns/v1"
   @max_name_length 63
 
-  @typedoc "A name or a type name: `[a-zA-Z0-9_-]`, 1 to 63 bytes (decision 7)."
+  @typedoc "A name or a type name: `[a-zA-Z0-9_-]`, 1 to 63 bytes, not a UUID (decision 7)."
   @type name :: binary()
 
   @typedoc "A buid: a UUID in lowercase with hyphens, 36 characters (decision 6)."
@@ -33,16 +33,22 @@ defmodule Bns.Record do
   @doc """
   Returns true if `name` can be used as a name or a type name.
 
+  A name that has the form of a UUID is not allowed (decision 7, added by
+  decision 33), so that a string can always be told to be a buid or a blid:
+  `uuid?/1` true means a buid.
+
       iex> Bns.Record.valid_name?("esp32-a_1")
       true
       iex> Bns.Record.valid_name?("a/b")
       false
       iex> Bns.Record.valid_name?("")
       false
+      iex> Bns.Record.valid_name?("01234567-89AB-cdef-0123-456789abcdef")
+      false
   """
   @spec valid_name?(term()) :: boolean()
   def valid_name?(name) when is_binary(name) and byte_size(name) in 1..@max_name_length,
-    do: name_chars?(name)
+    do: name_chars?(name) and not uuid?(name)
 
   def valid_name?(_), do: false
 
@@ -70,6 +76,32 @@ defmodule Bns.Record do
       do: lower_hex?(a <> b <> c <> d <> e)
 
   def valid_buid?(_), do: false
+
+  @doc """
+  Returns true if `string` has the form of a UUID: 8-4-4-4-12 hexadecimal
+  digits with hyphens, in either case. Any UUID version is accepted.
+
+      iex> Bns.Record.uuid?("01234567-89ab-cdef-0123-456789abcdef")
+      true
+      iex> Bns.Record.uuid?("01234567-89AB-CDEF-0123-456789ABCDEF")
+      true
+      iex> Bns.Record.uuid?("0123456789abcdef0123456789abcdef")
+      false
+      iex> Bns.Record.uuid?("cores3")
+      false
+  """
+  @spec uuid?(term()) :: boolean()
+  def uuid?(
+        <<a::binary-size(8), ?-, b::binary-size(4), ?-, c::binary-size(4), ?-, d::binary-size(4),
+          ?-, e::binary-size(12)>>
+      ),
+      do: hex?(a <> b <> c <> d <> e)
+
+  def uuid?(_), do: false
+
+  defp hex?(<<>>), do: true
+  defp hex?(<<c, rest::binary>>) when c in ?0..?9 or c in ?a..?f or c in ?A..?F, do: hex?(rest)
+  defp hex?(_), do: false
 
   defp lower_hex?(<<>>), do: true
   defp lower_hex?(<<c, rest::binary>>) when c in ?0..?9 or c in ?a..?f, do: lower_hex?(rest)

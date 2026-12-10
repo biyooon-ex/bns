@@ -17,7 +17,7 @@ It runs on the BEAM (Mac, Linux, Nerves) with
 
 | Term | Meaning |
 | --- | --- |
-| **blid** | The name a BEAM claims. `[a-zA-Z0-9_-]`, 1 to 63 characters. |
+| **blid** | The name a BEAM claims. `[a-zA-Z0-9_-]`, 1 to 63 characters. A string in the form of a UUID is not allowed, so `Bns.uuid?/1` tells a buid from a blid. |
 | **buid** | A UUID fixed to the device, made from a device-specific value (see below). It does not change across reboots. |
 | **ZID** | The Zenoh session ID. It changes every time the session is opened. |
 
@@ -219,7 +219,7 @@ BEAM（Mac、Linux、Nerves）では
 
 | 用語 | 意味 |
 | --- | --- |
-| **blid** | BEAM が名乗る名前。`[a-zA-Z0-9_-]` で 1〜63 文字。 |
+| **blid** | BEAM が名乗る名前。`[a-zA-Z0-9_-]` で 1〜63 文字。UUID の形の文字列は使えないので、`Bns.uuid?/1` で buid と blid を見分けられる。 |
 | **buid** | 機器ごとに決まる UUID。機器固有の値から作る（後述）。再起動しても変わらない。 |
 | **ZID** | Zenoh のセッションの ID。セッションを開くたびに変わる。 |
 

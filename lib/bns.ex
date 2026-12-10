@@ -4,8 +4,9 @@ defmodule Bns do
   the manner of mDNS / DNS-SD.
 
   Each BEAM has a buid, a UUID fixed to the device (`Bns.Buid`), and may
-  claim a blid, a name of `[a-zA-Z0-9_-]`, 1 to 63 characters. Other BEAMs on
-  the same Zenoh network look names up with `buid_of/2`, `blid_of/2` and
+  claim a blid, a name of `[a-zA-Z0-9_-]`, 1 to 63 characters, that does
+  not have the form of a UUID (`uuid?/1`). Other BEAMs on the same Zenoh
+  network look names up with `buid_of/2`, `blid_of/2` and
   `list/1`.
 
   ## Starting
@@ -76,6 +77,19 @@ defmodule Bns do
   """
   @spec status(atom()) :: Bns.Server.status()
   def status(server \\ Bns), do: GenServer.call(server, :status)
+
+  @doc """
+  Returns true if `string` has the form of a UUID (8-4-4-4-12 hexadecimal
+  digits with hyphens, either case). A blid never has this form, so a string
+  for which this is true is a buid, and otherwise a blid.
+
+      iex> Bns.uuid?("386066b2-b972-5297-8d92-81cd5464fe35")
+      true
+      iex> Bns.uuid?("cores3")
+      false
+  """
+  @spec uuid?(term()) :: boolean()
+  defdelegate uuid?(string), to: Bns.Record
 
   @doc "This BEAM's buid."
   @spec self_buid(atom()) :: {:ok, binary()} | {:error, :not_started}
