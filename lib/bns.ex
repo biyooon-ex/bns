@@ -26,12 +26,31 @@ defmodule Bns do
       {:ok, session} = ZenohexPico.Session.open(config)
       {:ok, _pid} = Bns.start_link(session: session, zid: zid, blid: "esp32a")
 
+  ### As a supervisor child
+
+  When a process of the application opens and holds the session, start bns
+  after it under a `one_for_all` supervisor, and give `:session` (and
+  `:zid`) as `{M, F, A}`. bns calls it when it starts, so after a restart it
+  gets the new session (decision 30). AtomVM's `supervisor` has no
+  `rest_for_one`, hence `one_for_all`.
+
+      children = [
+        MyApp.ZenohSession,
+        {Bns,
+         session: {MyApp.ZenohSession, :session, []},
+         zid: {MyApp.ZenohSession, :zid, []},
+         blid: "esp32a"}
+      ]
+
+      Supervisor.start_link(children, strategy: :one_for_all)
+
   Options of `start_link/1`:
 
-  - `:session` (required) — the Zenoh session.
+  - `:session` (required) — the Zenoh session, or `{M, F, A}` that returns
+    it.
   - `:blid` — the name to claim. Without it, bns only looks names up.
-  - `:zid` — the session's ZID, as a UUID or in router form. Required on
-    ZenohexPico when `:blid` is given.
+  - `:zid` — the session's ZID, as a UUID or in router form, or `{M, F, A}`
+    that returns it. Required on ZenohexPico when `:blid` is given.
   - `:zenoh` — `Zenohex` or `ZenohexPico`. Default: ZenohexPico on AtomVM,
     Zenohex on the BEAM.
   - `:buid`, `:instance`, `:device_seed` — see `Bns.Buid.generate/1`.
@@ -53,6 +72,21 @@ defmodule Bns do
   @doc "Starts bns on a session the caller has opened. See the module documentation."
   @spec start_link(keyword()) :: GenServer.on_start()
   defdelegate start_link(opts), to: Bns.Server
+
+  @doc """
+  The child specification for `{Bns, opts}`. The id is the `:name` option
+  (default `Bns`), so several servers can run under one supervisor.
+  """
+  @spec child_spec(keyword()) :: map()
+  def child_spec(opts) do
+    # type and restart are written out for AtomVM's supervisor.
+    %{
+      id: Keyword.get(opts, :name, Bns),
+      start: {Bns, :start_link, [opts]},
+      type: :worker,
+      restart: :permanent
+    }
+  end
 
   @doc """
   Forward lookup: the buid that holds `blid`.

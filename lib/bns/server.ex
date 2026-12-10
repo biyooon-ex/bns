@@ -2,8 +2,9 @@ defmodule Bns.Server do
   @moduledoc """
   Claims and keeps this BEAM's name (design notes, decisions 13 to 16).
 
-  Started by the application process that opened the Zenoh session, after
-  opening it (decision 26). It owns an ETS table named after the server,
+  Started either by the application process that opened the Zenoh session,
+  after opening it (decision 26), or as a supervisor child after the session
+  owner, with `:session` (and `:zid`) given as `{M, F, A}` (decision 30). It owns an ETS table named after the server,
   holding the session and settings for `Bns.Lookup` and the lookup cache.
 
   ## Claiming a name
@@ -61,6 +62,7 @@ defmodule Bns.Server do
   @impl true
   def init(opts) do
     with {:ok, session} <- fetch_opt(opts, :session),
+         session = apply_mfa(session),
          impl = Keyword.get_lazy(opts, :zenoh, &Zenoh.default_impl/0),
          blid = Keyword.get(opts, :blid),
          :ok <- check_blid(blid),
@@ -109,6 +111,13 @@ defmodule Bns.Server do
     end
   end
 
+  # `{M, F, A}` is applied here, in init, so that a restarted server picks up
+  # the session (or ZID) of the restarted session owner (decision 30). The
+  # return value is used as is. Sessions are references, so a 3-tuple of an
+  # atom, an atom and a list is never a value.
+  defp apply_mfa({m, f, a}) when is_atom(m) and is_atom(f) and is_list(a), do: apply(m, f, a)
+  defp apply_mfa(value), do: value
+
   defp check_blid(nil), do: :ok
   defp check_blid(blid), do: if(Record.valid_name?(blid), do: :ok, else: {:error, :invalid_blid})
 
@@ -118,7 +127,7 @@ defmodule Bns.Server do
   defp session_zid(opts, impl, session, blid) do
     case Keyword.fetch(opts, :zid) do
       {:ok, zid} ->
-        normalize_zid(zid)
+        zid |> apply_mfa() |> normalize_zid()
 
       :error ->
         case Zenoh.zid(impl, session) do

@@ -1,9 +1,12 @@
 defmodule Bns.Zenoh do
   @moduledoc """
-  The thin layer over Zenohex and ZenohexPico (design notes, decision 19).
+  A thin layer over Zenohex and ZenohexPico (design notes, decision 19).
 
-  bns does not open Zenoh sessions (decision 17); it uses only these four
-  operations on a session that the application opened:
+  This module is a public API (decision 31). Applications that run on both
+  the BEAM (Zenohex) and AtomVM (ZenohexPico) may use it instead of writing
+  the same layer themselves. bns keeps what is written here compatible.
+
+  It works on a session that the application opened (decision 17):
 
   | | Zenohex | ZenohexPico |
   | --- | --- | --- |
@@ -14,12 +17,18 @@ defmodule Bns.Zenoh do
 
   The first argument, `impl`, is the library module: `Zenohex` or
   `ZenohexPico`. `default_impl/0` picks ZenohexPico on AtomVM and Zenohex on
-  the BEAM.
+  the BEAM. `timestamp_time/1` takes the time out of a Zenoh timestamp.
 
-  `get/4` gives plain maps with `:key_expr`, `:payload` and `:timestamp`, so
-  the rest of bns does not depend on either library's structs. Replies that
-  are errors or deletions are dropped. A query that nobody answers gives
-  `{:ok, []}`.
+  What is guaranteed:
+
+  - `get/4` gives `{:ok, samples}`, where each sample is a plain map
+    `%{key_expr: binary, payload: binary, timestamp: binary | nil}`, so the
+    caller does not depend on either library's structs. Only `:put` replies
+    are kept; replies that are errors or deletions are dropped.
+  - A query that nobody answers gives `{:ok, []}` on both libraries.
+  - `delete/3` and `zid/2` give `{:error, :unsupported}` on ZenohexPico,
+    until ZenohexPico has them.
+  - `zid/2` gives the ZID in router form (see `Bns.Zid`).
   """
 
   # The application brings one of the two libraries, not both.
@@ -33,10 +42,15 @@ defmodule Bns.Zenoh do
   @spec default_impl() :: impl()
   def default_impl, do: if(Bns.Platform.atomvm?(), do: ZenohexPico, else: Zenohex)
 
+  @doc "Puts `payload` under `key`."
   @spec put(impl(), session(), binary(), binary()) :: :ok | {:error, term()}
   def put(Zenohex, session, key, payload), do: Zenohex.Session.put(session, key, payload)
   def put(ZenohexPico, session, key, payload), do: ZenohexPico.Session.put(session, key, payload)
 
+  @doc """
+  Gets the values under `selector`, waiting at most `timeout` milliseconds.
+  Gives `{:ok, []}` when nobody answers.
+  """
   @spec get(impl(), session(), binary(), pos_integer()) :: {:ok, [sample()]} | {:error, term()}
   def get(Zenohex, session, selector, timeout),
     do: session |> Zenohex.Session.get(selector, timeout) |> normalize_get()
@@ -50,12 +64,14 @@ defmodule Bns.Zenoh do
     end
   end
 
+  @doc "Deletes `key`. `{:error, :unsupported}` on ZenohexPico."
   @spec delete(impl(), session(), binary()) :: :ok | {:error, term()}
   def delete(Zenohex, session, key), do: Zenohex.Session.delete(session, key)
   def delete(ZenohexPico, _session, _key), do: {:error, :unsupported}
 
   @doc """
   The ZID of the session, in router form (see `Bns.Zid`).
+  `{:error, :unsupported}` on ZenohexPico.
   """
   @spec zid(impl(), session()) :: {:ok, binary()} | {:error, term()}
   def zid(Zenohex, session) do

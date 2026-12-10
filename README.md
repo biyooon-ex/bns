@@ -78,9 +78,10 @@ zenoh-pico.
 
 ## Usage
 
-bns does not open a Zenoh session. Your application opens one and starts bns
-from the same process. bns is linked to that process, so if the process
-restarts and opens a new session, bns starts again with it.
+bns does not open a Zenoh session. Your application opens one and either
+starts bns from the same process, as below, or starts bns as a supervisor
+child after the process that holds the session (see "Under a supervisor").
+Either way, when the session is opened again, bns starts again with it.
 
 ### On the BEAM (Zenohex)
 
@@ -112,6 +113,25 @@ zid = Bns.Zid.new()
 `Bns.Zid.new/0` makes a random ZID that also works around a UUID parsing bug in
 zenoh-pico 1.10.2. Once ZenohexPico has `Session.info/1`, `:zid` will no longer
 be needed.
+
+### Under a supervisor
+
+When a process of your application opens and holds the session, put bns after
+it under a `one_for_all` supervisor and give `:session` (and `:zid`) as
+`{M, F, A}`. bns calls it when it starts, so after a restart it gets the new
+session. AtomVM's `supervisor` has no `rest_for_one`, hence `one_for_all`.
+
+```elixir
+children = [
+  MyApp.ZenohSession,
+  {Bns,
+   session: {MyApp.ZenohSession, :session, []},
+   zid: {MyApp.ZenohSession, :zid, []},   # ZenohexPico only
+   blid: "cores3"}
+]
+
+Supervisor.start_link(children, strategy: :one_for_all)
+```
 
 ### Lookups
 
@@ -147,9 +167,9 @@ A conflict does not stop bns or your application.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `:session` | (required) | The Zenoh session. |
+| `:session` | (required) | The Zenoh session, or `{M, F, A}` that returns it. |
 | `:blid` | none | The name to claim. |
-| `:zid` | from the session | The session's ZID. Required on ZenohexPico when `:blid` is given. |
+| `:zid` | from the session | The session's ZID, or `{M, F, A}` that returns it. Required on ZenohexPico when `:blid` is given. |
 | `:zenoh` | by VM | `Zenohex` or `ZenohexPico`. ZenohexPico on AtomVM, Zenohex otherwise. |
 | `:buid` | generated | Use this buid as is. |
 | `:instance` | `""` | Tells apart several BEAMs on one device. |
@@ -160,6 +180,22 @@ A conflict does not stop bns or your application.
 | `:check_interval` | 60000 | Interval of checks while registered (ms). |
 | `:retry_interval` | 5000 | Interval of checks otherwise (ms). |
 | `:settle` | 500 | Wait after a put before checking the result (ms). |
+
+## Zenoh layer (`Bns.Zenoh`)
+
+`Bns.Zenoh` hides the differences between Zenohex and ZenohexPico, and is a
+public API that other libraries may use. The first argument is `Zenohex` or
+`ZenohexPico` (`Bns.Zenoh.default_impl/0` picks one by VM).
+
+| Function | Zenohex | ZenohexPico |
+| --- | --- | --- |
+| `put(impl, session, key, payload)` | yes | yes |
+| `get(impl, session, selector, timeout)` | yes | yes |
+| `delete(impl, session, key)` | yes | `{:error, :unsupported}` |
+| `zid(impl, session)` | yes | `{:error, :unsupported}` |
+
+`get/4` gives `{:ok, [%{key_expr: k, payload: p, timestamp: t}]}` with only
+the `:put` replies, and `{:ok, []}` when nobody answers, on both libraries.
 
 ## How the buid is made
 
@@ -278,8 +314,9 @@ end
 
 ## 使い方
 
-bns は Zenoh のセッションを開きません。アプリがセッションを開き、同じプロセスから
-bns を起動します。bns はそのプロセスとリンクするので、プロセスが起動し直して
+bns は Zenoh のセッションを開きません。アプリがセッションを開き、下の例のように
+同じプロセスから bns を起動するか、セッションを持つプロセスの後ろに Supervisor の
+子として bns を置きます（「Supervisor の下で」を見てください）。どちらの場合も、
 セッションを開き直せば、bns も新しいセッションで起動し直されます。
 
 ### BEAM（Zenohex）
@@ -312,6 +349,26 @@ zid = Bns.Zid.new()
 `Bns.Zid.new/0` は乱数の ZID を作ります。zenoh-pico 1.10.2 の UUID の読み違いも
 避けられる形にしてあります。ZenohexPico に `Session.info/1` が入れば、`:zid` は
 要らなくなります。
+
+### Supervisor の下で
+
+アプリのプロセスがセッションを開いて持つときは、そのプロセスの後ろに bns を置いて
+`one_for_all` の Supervisor で起動し、`:session`（と `:zid`）を `{M, F, A}` で
+渡します。bns は起動のたびにそれを呼ぶので、起動し直したときは新しいセッションを
+使います。AtomVM の `supervisor` には `rest_for_one` が無いので `one_for_all`
+にしています。
+
+```elixir
+children = [
+  MyApp.ZenohSession,
+  {Bns,
+   session: {MyApp.ZenohSession, :session, []},
+   zid: {MyApp.ZenohSession, :zid, []},   # ZenohexPico のときだけ
+   blid: "cores3"}
+]
+
+Supervisor.start_link(children, strategy: :one_for_all)
+```
 
 ### 名前を引く
 
@@ -347,9 +404,9 @@ BEAM は、名前を引くだけです。
 
 | 指定 | 既定 | 意味 |
 | --- | --- | --- |
-| `:session` | （必須） | Zenoh のセッション。 |
+| `:session` | （必須） | Zenoh のセッション、またはそれを返す `{M, F, A}`。 |
 | `:blid` | なし | 名乗る名前。 |
-| `:zid` | セッションから取る | セッションの ZID。ZenohexPico で `:blid` を付けるときは必須。 |
+| `:zid` | セッションから取る | セッションの ZID、またはそれを返す `{M, F, A}`。ZenohexPico で `:blid` を付けるときは必須。 |
 | `:zenoh` | VM で決まる | `Zenohex` か `ZenohexPico`。AtomVM では ZenohexPico、それ以外では Zenohex。 |
 | `:buid` | 作る | この buid をそのまま使う。 |
 | `:instance` | `""` | 1 台で複数の BEAM を動かすときに区別する。 |
@@ -360,6 +417,23 @@ BEAM は、名前を引くだけです。
 | `:check_interval` | 60000 | 名前を持っている間の確認の間隔（ms）。 |
 | `:retry_interval` | 5000 | それ以外のときの確認の間隔（ms）。 |
 | `:settle` | 500 | 書いてから結果を確かめるまでの待ち（ms）。 |
+
+## Zenoh の層（`Bns.Zenoh`）
+
+`Bns.Zenoh` は Zenohex と ZenohexPico の違いを隠す層で、ほかのライブラリからも
+使える公開の API です。最初の引数は `Zenohex` か `ZenohexPico` です
+（`Bns.Zenoh.default_impl/0` が VM で選びます）。
+
+| 関数 | Zenohex | ZenohexPico |
+| --- | --- | --- |
+| `put(impl, session, key, payload)` | 使える | 使える |
+| `get(impl, session, selector, timeout)` | 使える | 使える |
+| `delete(impl, session, key)` | 使える | `{:error, :unsupported}` |
+| `zid(impl, session)` | 使える | `{:error, :unsupported}` |
+
+`get/4` は、どちらのライブラリでも `:put` の返答だけを
+`{:ok, [%{key_expr: k, payload: p, timestamp: t}]}` で返し、誰も答えなければ
+`{:ok, []}` を返します。
 
 ## buid の作り方
 

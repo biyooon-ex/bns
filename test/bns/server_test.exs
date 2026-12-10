@@ -194,6 +194,86 @@ defmodule Bns.ServerTest do
     await_status(p.server, {:conflict, {:name_taken, a.buid}})
   end
 
+  # Opens and holds a session, as the application's session owner would
+  # (decision 30). Registered under `name`; session/1 and zid/1 are the MFAs.
+  defmodule Holder do
+    use Agent
+
+    def start_link({zenoh, name}) do
+      Agent.start_link(
+        fn ->
+          case zenoh do
+            Zenohex ->
+              {:ok, session} = Bns.Test.Zenohd.open_zenohex()
+              %{session: session, zid: nil}
+
+            ZenohexPico ->
+              zid = Bns.Zid.new()
+              {:ok, session} = Bns.Test.Zenohd.open_pico(zid)
+              %{session: session, zid: zid}
+          end
+        end,
+        name: name
+      )
+    end
+
+    def session(name), do: Agent.get(name, & &1.session)
+    def zid(name), do: Agent.get(name, & &1.zid)
+  end
+
+  for zenoh <- [Zenohex, ZenohexPico] do
+    test "under one_for_all with MFA options, on #{inspect(zenoh)}: a restart takes the new session" do
+      zenoh = unquote(zenoh)
+      holder = :"holder_#{System.unique_integer([:positive])}"
+      server = :"bns_sup_#{System.unique_integer([:positive])}"
+      name = unique_name()
+
+      bns_opts =
+        @fast ++
+          zid_opt(zenoh, holder) ++
+          [
+            session: {Holder, :session, [holder]},
+            zenoh: zenoh,
+            blid: name,
+            name: server,
+            device_seed: "seed-#{server}"
+          ]
+
+      children = [
+        %{id: Holder, start: {Holder, :start_link, [{zenoh, holder}]}},
+        {Bns, bns_opts}
+      ]
+
+      start_supervised!(%{
+        id: :sup,
+        type: :supervisor,
+        start: {Supervisor, :start_link, [children, [strategy: :one_for_all]]}
+      })
+
+      await_status(server, :registered)
+      {:ok, buid} = Bns.self_buid(server)
+      old_session = Holder.session(holder)
+
+      Process.exit(Process.whereis(holder), :kill)
+      Process.sleep(100)
+
+      new_session = Holder.session(holder)
+      assert new_session != old_session
+      await_status(server, :registered)
+      assert Bns.buid_of(name, server: server, fresh: true) == {:ok, buid}
+      assert [{:config, %{session: ^new_session}}] = :ets.lookup(server, :config)
+    end
+  end
+
+  # ZenohexPico cannot tell its ZID, so it comes from the holder too.
+  defp zid_opt(Zenohex, _holder), do: []
+  defp zid_opt(ZenohexPico, holder), do: [zid: {Holder, :zid, [holder]}]
+
+  test "child_spec/1 takes its id from :name" do
+    assert %{id: Bns, start: {Bns, :start_link, [[blid: "a"]]}} = Bns.child_spec(blid: "a")
+    assert %{id: :other} = Bns.child_spec(name: :other)
+  end
+
   test "start_link rejects bad options" do
     Process.flag(:trap_exit, true)
     {:ok, session} = Bns.Test.Zenohd.open_zenohex()
