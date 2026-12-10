@@ -14,6 +14,36 @@ defmodule Bns.ZenohTest do
     assert Zenoh.zid(ZenohexPico, :session) == {:error, :unsupported}
   end
 
+  describe "Liveness.retry_empty/3 (decision 34)" do
+    # A get that gives each of `answers` in turn, counting the calls.
+    defp scripted(answers) do
+      {:ok, agent} = Agent.start_link(fn -> answers end)
+
+      get = fn ->
+        Agent.get_and_update(agent, fn [a | rest] -> {a, if(rest == [], do: [a], else: rest)} end)
+      end
+
+      {get, agent}
+    end
+
+    test "an empty answer is tried again" do
+      {get, _} = scripted([{:ok, []}, {:ok, [:a]}])
+      assert Liveness.retry_empty(get, 2, 1) == {:ok, [:a]}
+    end
+
+    test "gives up after the retries, with the empty answer" do
+      {get, agent} = scripted([{:ok, []}, {:ok, []}, {:ok, []}, {:ok, [:late]}])
+      assert Liveness.retry_empty(get, 2, 1) == {:ok, []}
+      assert Agent.get(agent, & &1) == [{:ok, [:late]}]
+    end
+
+    test "answers and errors are not retried" do
+      {get, agent} = scripted([{:error, :x}, {:ok, [:a]}])
+      assert Liveness.retry_empty(get, 2, 1) == {:error, :x}
+      assert Agent.get(agent, & &1) == [{:ok, [:a]}]
+    end
+  end
+
   describe "with zenohd" do
     @describetag :zenohd
 

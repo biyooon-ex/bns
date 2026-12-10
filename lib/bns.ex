@@ -67,6 +67,10 @@ defmodule Bns do
     not answer.
   - `:timeout` — for each Zenoh get.
   - `:server` — the `:name` given to `start_link/1`. Default `Bns`.
+
+  `{:error, :not_found}` means that no live BEAM holds the name.
+  `{:error, :no_router}` means that no router answered (tried three times,
+  decision 34), so nothing can be said; it is not "not found".
   """
 
   @doc "Starts bns on a session the caller has opened. See the module documentation."

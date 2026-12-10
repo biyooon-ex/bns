@@ -12,17 +12,25 @@ defmodule Bns.Liveness do
   """
 
   @selector "@/*/router"
+  # A router always answers, so an empty answer is retried a little
+  # (design notes, decision 34). Measured on Zenohex 0.10.2, this get never
+  # came back empty, but it costs nothing when it does not.
+  @empty_retries 2
+  @empty_retry_ms 5
 
   @doc """
   Returns the set of ZIDs connected to any router.
 
   `{:error, :no_router}` means that no router answered, so nothing can be
-  said about liveness (as opposed to an empty set).
+  said about liveness (as opposed to an empty set). An empty answer is tried
+  again twice, 5 ms apart, before giving this.
   """
   @spec live_zids(Bns.Zenoh.impl(), Bns.Zenoh.session(), pos_integer()) ::
           {:ok, MapSet.t(binary())} | {:error, term()}
   def live_zids(impl, session, timeout) do
-    case Bns.Zenoh.get(impl, session, @selector, timeout) do
+    get = fn -> Bns.Zenoh.get(impl, session, @selector, timeout) end
+
+    case retry_empty(get, @empty_retries, @empty_retry_ms) do
       {:ok, []} ->
         {:error, :no_router}
 
@@ -41,6 +49,21 @@ defmodule Bns.Liveness do
 
       error ->
         error
+    end
+  end
+
+  @doc false
+  # Calls `get` again, up to `retries` more times `wait_ms` apart, while it
+  # gives {:ok, []}.
+  @spec retry_empty((-> term()), non_neg_integer(), non_neg_integer()) :: term()
+  def retry_empty(get, retries, wait_ms) do
+    case get.() do
+      {:ok, []} when retries > 0 ->
+        Process.sleep(wait_ms)
+        retry_empty(get, retries - 1, wait_ms)
+
+      result ->
+        result
     end
   end
 

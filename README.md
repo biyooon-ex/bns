@@ -149,6 +149,10 @@ Bns.self_buid()         #=> {:ok, "99bab688-1f10-559b-808d-b9806028cb68"}
 Use `fresh: true` when the BEAM you found does not answer. A BEAM started
 without `:blid` only looks names up.
 
+`{:error, :not_found}` means that no live BEAM holds the name.
+`{:error, :no_router}` means that no router answered, so bns cannot tell;
+treat it as a failure to look up, not as "not found".
+
 ### Status
 
 | Status | Meaning |
@@ -405,6 +409,10 @@ Bns.self_buid()         #=> {:ok, "99bab688-1f10-559b-808d-b9806028cb68"}
 
 引いた相手が応えないときは `fresh: true` を使います。`:blid` を付けずに起動した
 BEAM は、名前を引くだけです。
+
+`{:error, :not_found}` は、その名前を持つ生きた BEAM がいないことを表します。
+`{:error, :no_router}` は、ルーターが答えず判断できなかったことを表します。
+「見つからない」ではなく、引くのに失敗したものとして扱ってください。
 
 ### 状態
 
