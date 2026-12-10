@@ -8,7 +8,16 @@ defmodule Bns.MixProject do
       elixir: "~> 1.20",
       start_permanent: Mix.env() == :prod,
       elixirc_paths: elixirc_paths(Mix.env()),
-      deps: deps()
+      deps: deps(),
+      description: "BEAM Name System: human-readable names for BEAMs over Zenoh",
+      package: package()
+    ]
+  end
+
+  defp package do
+    [
+      licenses: ["Apache-2.0"],
+      links: %{"GitHub" => "https://github.com/biyooon-ex/bns"}
     ]
   end
 
