@@ -14,6 +14,13 @@ jobs:
     runs-on: ubuntu-latest
     env:
       MIX_ENV: test
+      # zenohex_pico clones zenoh-pico for the host NIF; without this it stops
+      # at a yes/no prompt (design notes 7.4).
+      ZENOHEX_PICO_AUTO_GIT_CLONE: "1"
+      # Fail instead of skipping the :zenohd tests (design notes, decision 24).
+      BNS_REQUIRE_ZENOHD: "1"
+      # Same version as the Mac (Homebrew) and the ESP32 firmware's zenoh-pico.
+      ZENOH_VERSION: "1.10.2"
     steps:
       - uses: actions/checkout@v5
 
@@ -31,6 +38,17 @@ jobs:
             _build
           key: ${{ runner.os }}-mix-${{ hashFiles('.tool-versions', '**/mix.lock') }}
           restore-keys: ${{ runner.os }}-mix-
+
+      - name: Install zenohd
+        run: |
+          zip="zenoh-${ZENOH_VERSION}-x86_64-unknown-linux-gnu-standalone.zip"
+          curl -fsSL -o "$RUNNER_TEMP/$zip" \
+            "https://github.com/eclipse-zenoh/zenoh/releases/download/${ZENOH_VERSION}/$zip"
+          unzip -q "$RUNNER_TEMP/$zip" -d "$RUNNER_TEMP/zenoh"
+          sudo install -m 755 "$RUNNER_TEMP/zenoh/zenohd" /usr/local/bin/zenohd
+          # zenohd looks for plugins in /usr/local/lib among others.
+          sudo install -m 644 "$RUNNER_TEMP"/zenoh/libzenoh_plugin_*.so /usr/local/lib/
+          zenohd --version
 
       - name: Install dependencies
         run: mix deps.get

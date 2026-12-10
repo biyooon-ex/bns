@@ -982,14 +982,29 @@ bns 経由の発見を組み合わせる」形が現実的。
     | 環境 | device_seed | 確認状況 |
     | --- | --- | --- |
     | AtomVM（ESP32） | `:esp.get_default_mac/0`（eFuse の MAC） | AtomVM のソースで確認済み |
-    | Nerves（Rpi、BBB、BBG） | `Nerves.Runtime.serial_number/0` | 未確認（ボードで出どころが違う。実機で確かめる） |
+    | Nerves（Rpi、BBB、BBG） | `Nerves.Runtime.serial_number/0` | BBG で確認済み（`"BBG121012437"`、7.6）。Rpi は未確認 |
     | Mac | IOPlatformUUID（`ioreg`） | 手元の Mac にあることを確認済み |
-    | Linux（Nerves 以外） | `/etc/machine-id` | 未確認 |
+    | Linux（Nerves 以外） | `/etc/machine-id` | 確かめない（Linux は Nerves で使う、とユーザー判断） |
 
     - bns は nerves_runtime に依存しない。`Nerves.Runtime` が読み込めたときだけ
       使う。
     - 1 台で複数の BEAM を動かすときは `instance:` で区別する（既定は空）。
     - `buid:` を渡されたら、それをそのまま使う。
+29. **zenohex_pico に `Session.info/1` を入れる。最初の版は `zid` だけを返す**
+    （2026-12-10、zenohex_pico の作者との打合せで決定）。Zenohex の
+    `Zenohex.Session.Info.t()` は `zid`、`routers_zid`、`peers_zid` の 3 つを持つが、
+    最初の版の型は `zid` だけにする（`@type t() :: %…Session.Info{zid: zid()}`）。
+    残りの 2 つは項目そのものを持たないので、使おうとすると構造体の項目が無いと
+    いうエラーになり、`[]`（つながっていない、と読めてしまう）のような誤った値は
+    返らない。zenoh-pico には `z_info_routers_zid`、`z_info_peers_zid` もあるので、
+    後から足せる。
+    - bns への影響: 入った版が出たら、`Bns.Zenoh.zid/2` の ZenohexPico の部分で
+      `Session.info/1` の `zid` を使う。そうすれば決定 18 の `:zid`（と
+      `:session_zid`）の必須を外せる。`:session_zid` を指定しなければ zenoh-pico が
+      乱数の ZID を作るので、UUID の読み違い（2.3）も関係なくなる。
+    - 作者と確かめたこと（同じ打合せ）: 構造体は `ZenohexPico.Session.Info`。
+      `zid` の表記は Zenohex に合わせる（ルーター上の表記。バイトを逆順にした
+      16 進で、先頭の 0 を落とす）。Unix の版だけでなく AtomVM の版にも入れる。
 
 ### 次に決めること（2026-12-10 の時点）
 
@@ -1210,3 +1225,39 @@ alpha.5、zenoh-pico は受信の時間切れの修正だけ。UUID の読み違
   `{:conflict, {:name_taken, "e64cadf8-…"}}` になり、`list` と `buid_of` も Mac の
   buid を返した。決定 11（生きている ZID だけ）と決定 14（先に名乗ったほうが
   勝つ）が、実機の ESP32 と Mac の組み合わせでも期待どおりに働いた。
+
+### 7.5 CI（2026-12-10）
+
+`.github/workflows/ci.yml`（ubuntu-latest）で、ふだんの手順（整形の確認、警告を
+エラーにした compile、`mix test`）に次を足した。
+
+- zenoh の GitHub のリリースから `zenoh-1.10.2-x86_64-unknown-linux-gnu-standalone.zip`
+  を取ってきて、`zenohd` を `/usr/local/bin` に、プラグイン（storage_manager など）
+  を `/usr/local/lib` に置く。版は Mac の Homebrew と同じ 1.10.2。
+- `ZENOHEX_PICO_AUTO_GIT_CLONE=1`。ZenohexPico の開発機用 NIF は zenoh-pico を
+  clone して cmake で作る（ubuntu-latest の cmake と gcc を使う）。Zenohex は
+  precompiled の NIF を取ってくる。
+- `BNS_REQUIRE_ZENOHD=1`。`test/test_helper.exs` は zenohd が無いと `:zenohd` の
+  テストを飛ばすが、この変数があると失敗にする。CI で結合テストが黙って飛ばされ
+  ないようにするため（決定 24）。
+
+手元には Linux の環境が無いので、CI の上で初めて動かす。
+
+### 7.6 Nerves（BeagleBone Green）の実機（2026-12-10）
+
+`experiments/nerves_bns_check` で確かめた（README）。nerves_system_bbb 2.30.2
+（OTP 29.0.6）、Zenohex 0.10.2（arm-unknown-linux-gnueabihf の precompiled NIF）、
+eth0 は 192.168.10.7 の固定。Mac の zenohd（192.168.10.110:7447）につなぐ。
+
+- **device_seed**: `Nerves.Runtime.serial_number` は `"BBG121012437"`（BBG の
+  EEPROM のシリアル番号）で、`Bns.Buid.device_seed/0` も同じ値になった。buid は
+  `99bab688-1f10-559b-808d-b9806028cb68`。
+- **起動時**: `atomvm?: false`、既定の実装は `Zenohex`（何も指定しなくてよい）。
+- **名乗りと引き**: Ethernet のリンクがつながって 0.3 秒後にセッションを開いて
+  bns を起動し、最初の報告（13 秒）で `:registered`。`list` には `bbg` と ESP32 の
+  `cores3` が出た（ESP32、Mac、BBG の 3 台が同じ名前空間に載った）。
+- **`list(fresh: true)` にかかる時間**: 10 ms（ESP32 は約 215 ms）。
+- **再起動しても buid は同じ**（`Nerves.Runtime.reboot()` のあとも `99bab688-…`）。
+  再起動後も `:registered` になった。
+- 起動のあと NTP で時計が大きく進んだ（ログの時刻が 21:00 から 10:07 に飛んだ）が、
+  bns はレコードの新旧を zenohd のタイムスタンプで比べるので影響しない。
