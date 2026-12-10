@@ -1,0 +1,92 @@
+# esp32_bns_check
+
+bns を ESP32（M5Stack CoreS3、AtomVM + zenohex_pico）で動かし、Mac の Zenohex の
+ノードと互いに名前を引けるかを確かめるアプリです（設計メモ 7 章の段階 4）。
+画面は使わず、結果はすべてシリアル（115200bps）に出します。
+
+## 確かめること
+
+1. AtomVM で bns が動くか（`JSON`、`:crypto`、ETS、GenServer など）。起動時に
+   `Bns.Platform.atomvm?/0`、既定の Zenoh ライブラリ、device_seed（eFuse の MAC）
+   を出します。
+2. `Bns.Zid.new/0` の ZID で開いたセッションが、ルーター上で bns の計算どおりの
+   表記で載り、名前 `cores3` を名乗れるか（状態が `:registered` になるか）。
+3. Mac のノード（`mac`）と ESP32 のノード（`cores3`）が、互いに `list` と
+   `buid_of` で見えるか。
+4. 同じ名前の取り合い（Mac のノードを `cores3` で動かす）。
+5. ESP32 をリセットしたとき、名前が消えてまた戻るか。
+6. 空きメモリと、`list`（キャッシュを使わない）にかかる時間。
+
+## 必要なもの
+
+- M5Stack CoreS3。`experiments/atomvm_patched_fw` のファームウェア（AtomVM
+  v0.7.0-beta.0 + zenohex_pico v0.1.0-alpha.5、受信の時間切れの修正入り）を
+  書き込み済みのもの。Wi-Fi の SSID とパスワードは NVS に入っている前提です
+  （esp32_zid_check と同じ）。
+- Mac の zenohd（Homebrew の v1.10.2）。`192.168.10.110:7447` で ESP32 から
+  届くこと（接続先は [lib/esp32_bns_check/net.ex](lib/esp32_bns_check/net.ex) の
+  `@router`）。
+- `avm_deps/` は esp32_zid_check からコピー済みです（git には含めません）。無ければ
+  `cp -R ~/git/bns/experiments/esp32_zid_check/avm_deps ~/git/bns/experiments/esp32_bns_check/`。
+
+## 手順
+
+ターミナルを 3 つ使います。
+
+### 1. zenohd（ターミナル 1）
+
+```sh
+zenohd -c ~/git/bns/experiments/esp32_bns_check/zenohd_bns.json5
+```
+
+### 2. ESP32 に書き込んでシリアルを見る（ターミナル 2）
+
+ボードに AtomVM が入っていないとき（esp32_pico_keepalive の ESP-IDF のアプリを
+書いたままのときなど）は、先にファームウェアを書き込みます。
+`~/git/bns/experiments/atomvm_patched_fw/firmware/` は 2026-12-09 の 10 回目に
+ビルドしたもので、zenoh-pico には受信の時間切れの修正（`tcp_esp32_rcvtimeo`）だけが
+入っています。UUID の読み違いは直していないので、`Bns.Zid.new/0` の回避策を
+そのまま確かめられます。
+
+```sh
+source ~/.espressif/tools/activate_idf_v5.5.5.sh
+cd ~/git/bns/experiments/atomvm_patched_fw/firmware
+python -m esptool --chip esp32s3 -p /dev/cu.usbmodem2101 -b 460800 --before default_reset --after hard_reset write_flash "@flash_args"
+```
+
+続けてアプリを書き込みます（tio はシリアルを閉じておく）。
+
+```sh
+cd ~/git/bns/experiments/esp32_bns_check
+ZENOHEX_PICO_AUTO_GIT_CLONE=1 mix deps.get
+ZENOHEX_PICO_AUTO_GIT_CLONE=1 mix flash
+tio /dev/cu.usbmodem2101 -b 115200
+```
+
+`ZENOHEX_PICO_AUTO_GIT_CLONE=1` は、zenohex_pico が開発機用の部分を作るときに
+zenoh-pico を取ってくるのを、聞き返さずに行わせるためです。`mix flash` は
+ボードのパーティション表を読んで main.avm に書きます。
+
+### 3. Mac のノード（ターミナル 3）
+
+```sh
+cd ~/git/bns && mix run ~/git/bns/experiments/esp32_bns_check/mac_node.exs
+```
+
+名前の取り合いを見るときは、いったん Ctrl-C 2 回で止めてから、
+
+```sh
+cd ~/git/bns && mix run ~/git/bns/experiments/esp32_bns_check/mac_node.exs cores3
+```
+
+## 結果
+
+2026-12-10 に実行した。詳しくは設計メモ（`docs/design_notes.md`）の 7.4
+「ESP32 の実機」。
+
+- 起動時の表示、名乗りと引き、名前の取り合い（Mac が `:conflict`）は期待どおり。
+- ESP32 をリセットすると約 7 秒で名乗り直し、名前は ESP32 のままだった
+  （lease の 10 秒が切れる前後に戻ってくるので、Mac が取る隙が無い）。
+- 空きメモリは約 103,500 バイトで安定。`list(fresh: true)` は約 215 ms。
+- ESP32 の電源を約 68 秒切ると、Mac が `cores3` を引き継いだ。電源を入れ直した
+  ESP32 は `{:conflict, {:name_taken, <Mac の buid>}}` になった。

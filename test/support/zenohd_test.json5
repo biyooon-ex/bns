@@ -1,0 +1,15 @@
+// bns のテスト用の zenohd 設定。test/test_helper.exs が起動する。
+// ふだん使う 7447 とぶつからないよう、別のポートで待ち受ける。
+{
+  mode: "router",
+  listen: { endpoints: ["tcp/127.0.0.1:17460"] },
+  scouting: { multicast: { enabled: false } },
+  adminspace: { enabled: true, permissions: { read: true, write: false } },
+  plugins: {
+    storage_manager: {
+      storages: {
+        bns: { key_expr: "bns/**", volume: "memory" },
+      },
+    },
+  },
+}

@@ -1,18 +1,85 @@
 defmodule Bns do
   @moduledoc """
-  Documentation for `Bns`.
+  BEAM Name System: gives BEAMs human-readable names (blids) over Zenoh, in
+  the manner of mDNS / DNS-SD.
+
+  Each BEAM has a buid, a UUID fixed to the device (`Bns.Buid`), and may
+  claim a blid, a name of `[a-zA-Z0-9_-]`, 1 to 63 characters. Other BEAMs on
+  the same Zenoh network look names up with `buid_of/2`, `blid_of/2` and
+  `list/1`.
+
+  ## Starting
+
+  bns does not open a Zenoh session. The application opens one and then
+  starts bns from the same process (design notes, decisions 17 and 26):
+
+      {:ok, session} = Zenohex.Session.open(config)
+      {:ok, _pid} = Bns.start_link(session: session, blid: "esp32a")
+
+  On ZenohexPico (AtomVM), pass the ZID the session was opened with, since
+  ZenohexPico cannot tell it (decision 18). `Bns.Zid.new/0` makes one:
+
+      zid = Bns.Zid.new()
+      {:ok, config} = ZenohexPico.Config.default()
+      {:ok, config} = ZenohexPico.Config.insert(config, :session_zid, zid)
+      {:ok, session} = ZenohexPico.Session.open(config)
+      {:ok, _pid} = Bns.start_link(session: session, zid: zid, blid: "esp32a")
+
+  Options of `start_link/1`:
+
+  - `:session` (required) — the Zenoh session.
+  - `:blid` — the name to claim. Without it, bns only looks names up.
+  - `:zid` — the session's ZID, as a UUID or in router form. Required on
+    ZenohexPico when `:blid` is given.
+  - `:zenoh` — `Zenohex` or `ZenohexPico`. Default: ZenohexPico on AtomVM,
+    Zenohex on the BEAM.
+  - `:buid`, `:instance`, `:device_seed` — see `Bns.Buid.generate/1`.
+  - `:name` — the registered name of the server and its ETS table. Default
+    `Bns`. Pass the same atom as `:server` to the lookup functions.
+  - `:timeout` (1000), `:cache_ttl` (30000), `:check_interval` (60000),
+    `:retry_interval` (5000), `:settle` (500) — in milliseconds.
+
+  ## Lookups
+
+  Lookups run in the calling process and take these options:
+
+  - `:fresh` — skip the cache. Use it when the BEAM found by a lookup did
+    not answer.
+  - `:timeout` — for each Zenoh get.
+  - `:server` — the `:name` given to `start_link/1`. Default `Bns`.
   """
+
+  @doc "Starts bns on a session the caller has opened. See the module documentation."
+  @spec start_link(keyword()) :: GenServer.on_start()
+  defdelegate start_link(opts), to: Bns.Server
 
   @doc """
-  Hello world.
-
-  ## Examples
-
-      iex> Bns.hello()
-      :world
-
+  Forward lookup: the buid that holds `blid`.
   """
-  def hello do
-    :world
+  @spec buid_of(binary(), keyword()) :: {:ok, binary()} | {:error, :not_found | term()}
+  def buid_of(blid, opts \\ []), do: Bns.Lookup.buid_of(blid, opts)
+
+  @doc """
+  Reverse lookup: the blid held by `buid`.
+  """
+  @spec blid_of(binary(), keyword()) :: {:ok, binary()} | {:error, :not_found | term()}
+  def blid_of(buid, opts \\ []), do: Bns.Lookup.blid_of(buid, opts)
+
+  @doc """
+  All names held by live BEAMs, as `{blid, buid}` sorted by blid.
+  """
+  @spec list(keyword()) :: {:ok, [{binary(), binary()}]} | {:error, term()}
+  def list(opts \\ []), do: Bns.Lookup.list(opts)
+
+  @doc """
+  The state of this BEAM's name. See `Bns.Server` for how it changes.
+  """
+  @spec status(atom()) :: Bns.Server.status()
+  def status(server \\ Bns), do: GenServer.call(server, :status)
+
+  @doc "This BEAM's buid."
+  @spec self_buid(atom()) :: {:ok, binary()} | {:error, :not_started}
+  def self_buid(server \\ Bns) do
+    with {:ok, config} <- Bns.Lookup.config(server), do: {:ok, config.buid}
   end
 end

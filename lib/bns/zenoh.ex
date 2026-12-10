@@ -1,0 +1,102 @@
+defmodule Bns.Zenoh do
+  @moduledoc """
+  The thin layer over Zenohex and ZenohexPico (design notes, decision 19).
+
+  bns does not open Zenoh sessions (decision 17); it uses only these four
+  operations on a session that the application opened:
+
+  | | Zenohex | ZenohexPico |
+  | --- | --- | --- |
+  | `put/4` | `Session.put/4` | `Session.put/4` |
+  | `get/4` | `Session.get/4` | `Session.get/4` |
+  | `delete/3` | `Session.delete/3` | not available: `{:error, :unsupported}` |
+  | `zid/2` | `Session.info/1` | not available: `{:error, :unsupported}` |
+
+  The first argument, `impl`, is the library module: `Zenohex` or
+  `ZenohexPico`. `default_impl/0` picks ZenohexPico on AtomVM and Zenohex on
+  the BEAM.
+
+  `get/4` gives plain maps with `:key_expr`, `:payload` and `:timestamp`, so
+  the rest of bns does not depend on either library's structs. Replies that
+  are errors or deletions are dropped. A query that nobody answers gives
+  `{:ok, []}`.
+  """
+
+  # The application brings one of the two libraries, not both.
+  @compile {:no_warn_undefined, [Zenohex.Session, ZenohexPico.Session]}
+
+  @type impl :: Zenohex | ZenohexPico
+  @type session :: term()
+  @type sample :: %{key_expr: binary(), payload: binary(), timestamp: binary() | nil}
+
+  @doc "ZenohexPico on AtomVM, Zenohex on the BEAM."
+  @spec default_impl() :: impl()
+  def default_impl, do: if(Bns.Platform.atomvm?(), do: ZenohexPico, else: Zenohex)
+
+  @spec put(impl(), session(), binary(), binary()) :: :ok | {:error, term()}
+  def put(Zenohex, session, key, payload), do: Zenohex.Session.put(session, key, payload)
+  def put(ZenohexPico, session, key, payload), do: ZenohexPico.Session.put(session, key, payload)
+
+  @spec get(impl(), session(), binary(), pos_integer()) :: {:ok, [sample()]} | {:error, term()}
+  def get(Zenohex, session, selector, timeout),
+    do: session |> Zenohex.Session.get(selector, timeout) |> normalize_get()
+
+  def get(ZenohexPico, session, selector, timeout) do
+    case ZenohexPico.Session.get(session, selector, timeout) do
+      # ZenohexPico alpha.5 reports a query with no replies as {:error, :timeout},
+      # returned at once, not after the timeout (design notes 7.4).
+      {:error, :timeout} -> {:ok, []}
+      result -> normalize_get(result)
+    end
+  end
+
+  @spec delete(impl(), session(), binary()) :: :ok | {:error, term()}
+  def delete(Zenohex, session, key), do: Zenohex.Session.delete(session, key)
+  def delete(ZenohexPico, _session, _key), do: {:error, :unsupported}
+
+  @doc """
+  The ZID of the session, in router form (see `Bns.Zid`).
+  """
+  @spec zid(impl(), session()) :: {:ok, binary()} | {:error, term()}
+  def zid(Zenohex, session) do
+    case Zenohex.Session.info(session) do
+      {:ok, %{zid: zid}} when is_binary(zid) -> {:ok, zid}
+      {:ok, other} -> {:error, {:unexpected_info, other}}
+      error -> error
+    end
+  end
+
+  def zid(ZenohexPico, _session), do: {:error, :unsupported}
+
+  @doc """
+  The time part of a Zenoh timestamp `"<RFC 3339>/<ZID>"`.
+
+  Both libraries write the time with 9 fractional digits in UTC (`Z`), so
+  these strings compare in time order (design notes, decision 14). The ZID
+  part is written differently by the two libraries and is not used.
+
+      iex> Bns.Zenoh.timestamp_time("2026-12-10T06:28:41.500549999Z/60d44830c110eea4e0c8a06a5b6803d6")
+      "2026-12-10T06:28:41.500549999Z"
+  """
+  @spec timestamp_time(binary()) :: binary()
+  def timestamp_time(timestamp) when is_binary(timestamp),
+    do: timestamp |> :binary.split("/") |> hd()
+
+  # Zenohex 0.10.2 reports a query with no replies as this error, not as
+  # {:ok, []}: "native/zenohex_nif/src/session.rs:405: channel is empty and closed".
+  @no_replies "channel is empty and closed"
+
+  defp normalize_get({:ok, replies}), do: {:ok, Enum.flat_map(replies, &to_sample/1)}
+
+  defp normalize_get({:error, reason} = error) when is_binary(reason) do
+    if :binary.match(reason, @no_replies) == :nomatch, do: error, else: {:ok, []}
+  end
+
+  defp normalize_get(error), do: error
+
+  defp to_sample(%{kind: :put, key_expr: key, payload: payload} = s)
+       when is_binary(key) and is_binary(payload),
+       do: [%{key_expr: key, payload: payload, timestamp: Map.get(s, :timestamp)}]
+
+  defp to_sample(_), do: []
+end

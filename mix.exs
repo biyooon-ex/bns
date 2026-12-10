@@ -7,6 +7,7 @@ defmodule Bns.MixProject do
       version: "0.1.0",
       elixir: "~> 1.20",
       start_permanent: Mix.env() == :prod,
+      elixirc_paths: elixirc_paths(Mix.env()),
       deps: deps()
     ]
   end
@@ -14,16 +15,21 @@ defmodule Bns.MixProject do
   # Run "mix help compile.app" to learn about applications.
   def application do
     [
-      extra_applications: [:logger],
-      mod: {Bns.Application, []}
+      extra_applications: [:logger, :crypto]
     ]
   end
+
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(_), do: ["lib"]
 
   # Run "mix help deps" to learn about dependencies.
   defp deps do
     [
-      # {:dep_from_hexpm, "~> 0.3.0"},
-      # {:dep_from_git, git: "https://github.com/elixir-lang/my_dep.git", tag: "0.1.0"}
+      # The application chooses one (design notes, decision 19): Zenohex on the
+      # BEAM (Mac, Linux, Nerves), ZenohexPico on AtomVM.
+      {:zenohex, "~> 0.9", optional: true},
+      # Same version as the AtomVM firmware (experiments/atomvm_patched_fw).
+      {:zenohex_pico, "== 0.1.0-alpha.5", optional: true}
     ]
   end
 end

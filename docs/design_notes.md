@@ -1058,3 +1058,155 @@ bns 経由の発見を組み合わせる」形が現実的。
 - 今の `Bns.Application` は消す。bns は自分の監視木を持たない（17、26）。
 - 値に書く ZID は、ルーターの一覧と同じ表記（バイトを逆順にした 16 進で、先頭の
   0 を落としたもの）にそろえ、生死の判定を文字列の比較で済ませる。
+
+### 7.1 段階 1 で決めた細部（2026-12-10、`Bns.Record`、`Bns.Zid`、`Bns.Buid`）
+
+- **値の中身は `{"zid":"<ルーター上の表記>"}` だけ**。版・型・名前・buid はキーに
+  あるので値には入れない。読むときは知らないフィールドを無視し、あとから足せる
+  ようにする。zid が無い・空・文字列でない値は読み飛ばす。
+- **キーの読み取り**: `bns/v1/<型>/<名前>/<buid>` の 5 つに分かれ、どの部分も規則
+  （7、6）に合うものだけを受け付ける。ほかの形のキーは読み飛ばす。
+- **buid の名前空間**: `uuid_v5(NAMESPACE_URL, "https://github.com/biyooon-ex/bns")`。
+  ESP32 の device_seed は MAC の 6 バイトを小文字の 16 進 12 桁にしたもの。
+- **AtomVM で動かすための書き方**: AtomVM v0.7.0-beta.0 には Elixir の `String`
+  モジュールと `Regex` が無く、`:binary.bin_to_list/1` も無い。AtomVM で通る
+  コードは `:binary`（split、encode_hex など）、`Base`、`Enum`、`Keyword`、`JSON`、
+  `:crypto`、バイナリのパターンマッチだけで書く。BEAM でしか通らない処理（Mac・
+  Linux・Nerves の device_seed）だけは `String` や `System` を使ってよい。
+
+### 7.2 段階 2 で確かめたこと（2026-12-10、`Bns.Zenoh`、`Bns.Liveness`）
+
+Zenohex 0.10.2（中の zenoh は 1.10.2）と zenohd 1.10.2 で確かめた。テスト
+（`test/bns/zenoh_test.exs`）にも入れてある。
+
+- **該当が無い get は `{:ok, []}` ではなくエラーになる**。Zenohex 0.10.2 は
+  `{:error, "native/zenohex_nif/src/session.rs:405: channel is empty and closed"}`
+  を返す。`Bns.Zenoh.get/4` はこれを `{:ok, []}` に直す。ZenohexPico での返り方は
+  段階 4 で確かめる。
+- **Storage が付けるタイムスタンプの時刻は、秒の下 9 桁までの UTC**
+  （例: `2026-12-10T06:28:41.500549999Z/60d44830...`）。ZenohexPico と同じ固定の
+  幅なので、時刻の部分は文字列の比較で古い・新しいがわかる（14、19）。`/` の
+  あとの ZID は Storage を持つルーターのもの。
+- **`Session.info/1` の `zid` はルーター上の表記**。設定の `id:` にルーター上の
+  表記を渡すと、そのままの ZID で一覧に載る。
+- **`@/*/router` の返事**は、ルーターごとに 1 つの JSON。`sessions` の各要素の
+  `peer` が ZID、`whatami` が `client` など。`Bns.Liveness` は `sessions` の
+  `peer` を全部集める（ルーター同士の接続も入るが、bns のレコードの ZID と
+  一致することは無いので害はない）。返事が 1 つも無いときは、生死を判定できない
+  ので `{:error, :no_router}` にする。
+- **閉じたセッションは、200 ms 以内に一覧から消えた**（同じ機械の中なので TCP が
+  すぐ閉じる）。
+- **テスト用の zenohd**: `test/test_helper.exs` が `test/support/zenohd_test.json5`
+  で起動する（127.0.0.1:17460、`bns/**` の memory storage）。ふだんの 7447 とは
+  ぶつからない。テストが終わると止まる。zenohd が無ければ `:zenohd` の付いた
+  テストを飛ばす。
+
+### 7.3 段階 3 で決めた細部（2026-12-10、`Bns.Server`、`Bns.Lookup`、`Bns`）
+
+- **引くときは、名前のレコードを全部読む**（`bns/v1/name/*/*`）。決定 15（buid
+  ごとに最新のものだけ有効）を当てはめるには、その buid のほかの名前のレコードも
+  見る必要があるため。数十台（3）なら負担は小さい。決定 20 で「正引きは名前の
+  キーの get」と書いたのはこれで置き換える。読んだ結果は表（名前 → buid、
+  buid → 名前）にまとめて、まるごと 30 秒キャッシュする。正引き・逆引き・一覧は
+  同じ表から答える。
+- **表の作り方**: (1) buid ごとにタイムスタンプが最新のレコードだけを残す（15）。
+  (2) その ZID が生きているものだけを残す（11）。(3) 名前ごとにタイムスタンプが
+  最も古いものを勝ちにする（14）。同時刻なら buid の小さいほう。
+- **状態（`Bns.status/1`）**: `:connecting`（まだ確かめていない）、
+  `:disconnected`（自分の ZID がルーターの一覧に無い、またはルーターから返事が
+  無い）、`:registered`、`{:conflict, {:name_taken, buid}}`、
+  `{:conflict, :duplicate_buid}`、`{:error, reason}`、`:lookup_only`（`:blid` を
+  渡さず、引くだけ）。
+- **衝突しても止まらない**。負けた側は確かめ続け、名前の持ち主がいなくなれば
+  名乗る。名前が取られているのを見つけたら書かない（13）。書いたあとに読み直して
+  負けていた場合は、自分のレコードを消さずに残す（読む側は 14 で無視する。持ち主が
+  いなくなったときにそのまま引き継げる）。
+- **確かめる間隔**: 名乗れていれば 60 秒（16）、それ以外は 5 秒。書いたあと読み
+  直すまで 500 ms 待つ。get の時間切れは 1 秒。どれも `start_link/1` の
+  オプションで変えられる。
+- **同じ BEAM で複数の bns を動かせる**（`:name` オプション。サーバーの登録名と
+  ETS の表の名前になる）。テストで複数のノードを 1 つの BEAM の中に作るために
+  使う。引く関数には `server:` で渡す。
+- **AtomVM に無かったもの（追加分）**: `Enum` は `group_by`、`max_by`、
+  `min_by`、`sort`、`uniq` などが無い（あるのは `all? any? at count each filter
+  find flat_map join map map_join member? reduce reject reverse` など）。`Map` は
+  `delete fetch get has_key? new put replace` くらい。`Keyword.keys/1` も無い。
+  足りないところは `:lists`、`:maps`、`Enum.reduce` で書く。
+
+テスト（`test/bns/server_test.exs`）で確かめたこと: 名乗りと正引き・逆引き・
+一覧、2 台目が同じ名前を取らないこと、3 台が同時に同じ名前を名乗ると 1 台だけが
+勝つこと、持ち主がいなくなると次が名乗ること、同じ buid の二重起動で 2 台目が
+引くこと、新しい名前で起動し直すと古い名前が消えること、キャッシュと
+`fresh: true`、Storage から消えたレコードを書き直すこと（16）。
+
+### 7.4 段階 4: ZenohexPico の経路（2026-12-10）
+
+#### Mac 上の ZenohexPico（alpha.5）で確かめたこと
+
+- **該当が無い get は `{:error, :timeout}` で返る**。時間切れまで待たず、すぐ
+  （1 ms 以内）に返る。`Bns.Zenoh.get/4` は ZenohexPico のときだけこれを
+  `{:ok, []}` に直す。本当に時間切れになった場合とは区別できないが、生死の判定が
+  先に通っていなければ名乗らないので害はない。
+- **`Bns.Zid.new/0` の ZID で開くと、ルーター上で bns の計算どおりの表記
+  （`Bns.Zid.uuid_to_router_form/1`）で載る**（UUID の修正が入っていない
+  zenoh-pico 1.10.2 で）。
+- **Storage のタイムスタンプは Zenohex と同じ形**（秒の下 9 桁までの UTC）。
+- **`test/bns/server_test.exs` の場面をすべて ZenohexPico でも走らせ、通った**。
+  ZenohexPico と Zenohex のノードが互いに引けること、同じ名前を取り合うと先の
+  ほうが勝つことも確かめた。ZenohexPico は delete が無いので、新しい名前で起動
+  し直したときの古い名前は、決定 15（buid ごとに最新だけ有効）で消える。
+- zenohex_pico を開発機で compile するときは、zenoh-pico を取ってくるかを聞き
+  返されて止まる。`ZENOHEX_PICO_AUTO_GIT_CLONE=1` を付ける（CI でも要る）。
+
+#### AtomVM で使える関数か（exatomvm の検査）
+
+`mix atomvm.packbeam` は、AtomVM 0.7.0-beta.0 に無い関数を呼んでいると警告を
+出す。`experiments/esp32_bns_check` を pack したところ、bns には警告が出なかった
+（確認用アプリの `:timer.tc/1` だけが出たので書き換えた）。
+
+#### ESP32 の実機
+
+`experiments/esp32_bns_check` で確かめた（README）。ファームウェアは
+`experiments/atomvm_patched_fw/firmware`（AtomVM v0.7.0-beta.0 + zenohex_pico
+alpha.5、zenoh-pico は受信の時間切れの修正だけ。UUID の読み違いは直していない）。
+相手は Mac の Zenohex のノード（`mac_node.exs`）。
+
+- **起動時**: `atomvm?: true`、既定の実装は `ZenohexPico`、device_seed は
+  `{:ok, "441bf6e25ab4"}`（eFuse の MAC `44:1b:f6:e2:5a:b4` と一致）。
+  `Bns.Platform.atomvm?/0` の charlist の比較と、`:esp.get_default_mac` からの
+  device_seed は AtomVM で動いた。JSON の encode/decode も問題なし。
+- **名乗りと引き**: ESP32 は `cores3` で `:registered` になり、Mac から `list` と
+  `buid_of` で引けた。ESP32 からも Mac の `mac` が引けた。Mac から ESP32 の ZID が
+  生きていると判定されているので、`Bns.Zid.new/0` の回避策（バイト 9 の上位
+  4 ビットを 0）は、UUID の修正が入っていない実機の zenoh-pico でも効いた。
+- **buid は起動し直しても変わらない**: ESP32 は `386066b2-…` のまま（リセットの
+  前後で同じ）。Mac も ZID だけ変わり buid `e64cadf8-…` は同じ（IOPlatformUUID）。
+- **Mac のノードを起動し直したとき**: ESP32 の `list` から `mac` が 1 回（10 秒）
+  消えて戻った。前のセッションの ZID が消えてから、新しいセッションが名乗る
+  までの間。
+- **名前の取り合い**: Mac のノードを `cores3` で起動すると
+  `{:conflict, {:name_taken, "386066b2-…"}}` になり、`cores3` は ESP32 のまま。
+  そのとき Mac の古い `mac` のレコードは ZID が死んでいるので `list` から外れた
+  （決定 11）。
+- **ESP32 をリセットしても、名前は ESP32 のままだった**: リセットから約 7 秒
+  （Wi-Fi の再接続に 1 回失敗して 5 秒ほどかかった）で新しい ZID のセッションを
+  開き、最初の確認で `:registered` になった。Mac のノード（5 秒ごとに名乗り
+  直している）は `:conflict` のまま変わらなかった。前のセッションの lease
+  （10 秒）が切れる前後に ESP32 が名乗り直したので、Mac が名前を取れる隙が
+  無かったと考えられる（zenohd のログは取っていないので、隙が本当に無かった
+  のか、5 秒おきの確認が隙に当たらなかったのかは区別できない）。すぐに起動し
+  直した機器は名前を失わない、という動きで、望ましい。
+- **空きメモリ**: 起動直後 226,468 バイト、セッションを開いたあと約 133,000、
+  bns を起動したあと約 122,000、以後は 103,400〜103,600 で 276 秒の間変わらな
+  かった（減り続けない）。bns の起動に約 10 KB、10 秒ごとの `list` の繰り返しで
+  さらに約 19 KB を使ったまま安定する。
+- **`list(fresh: true)` にかかる時間**: 213〜236 ms（最初の 1 回だけ 151 ms）。
+  レコードの get と `@/*/router` の get の 2 回分。
+
+- **名前の引き継ぎ**: Mac のノードを `cores3` で動かしたまま、ESP32 の電源を
+  切った（17:20:57 から 17:22:05 まで、約 68 秒）。Mac は 470 s の確認では
+  まだ `:conflict` で、次の 480 s の確認で `:registered` になり、`cores3` を
+  引き継いだ。電源を入れ直した ESP32 は、最初の確認で
+  `{:conflict, {:name_taken, "e64cadf8-…"}}` になり、`list` と `buid_of` も Mac の
+  buid を返した。決定 11（生きている ZID だけ）と決定 14（先に名乗ったほうが
+  勝つ）が、実機の ESP32 と Mac の組み合わせでも期待どおりに働いた。
