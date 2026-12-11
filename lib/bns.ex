@@ -112,6 +112,11 @@ defmodule Bns do
 
   @doc """
   The state of this BEAM's name. See `Bns.Server` for how it changes.
+
+  This is the result of the last check. If zenohd restarts and its memory
+  storage loses the record, the status stays `:registered` until the next
+  check (every `:check_interval`, default 60 s) puts the record again; in the
+  meantime other BEAMs get `{:error, :not_found}` for the name.
   """
   @spec status(atom()) :: Bns.Server.status()
   def status(server \\ Bns), do: GenServer.call(server, :status)

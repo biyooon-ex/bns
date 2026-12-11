@@ -11,7 +11,7 @@ It runs on the BEAM (Mac, Linux, Nerves) with
 [Zenohex](https://github.com/biyooon-ex/zenohex), and on AtomVM (ESP32) with
 [ZenohexPico](https://github.com/biyooon-ex/zenohex_pico).
 
-> **Status**: early development (0.1.0, not on Hex). The API may change.
+> **Status**: early development (0.2.0, not on Hex). The API may change.
 
 ## Terms
 
@@ -35,6 +35,18 @@ It runs on the BEAM (Mac, Linux, Nerves) with
   runs out) keeps its name.
 - Lookups read the records with a Zenoh get. The result is cached for 30 s.
   There are no change notifications.
+- A BEAM that holds its name checks every `check_interval` (default 60 s)
+  that its record is still there, and puts it again if not.
+
+### After zenohd restarts
+
+With a memory storage, restarting zenohd erases all name records. BEAMs whose
+sessions reconnect by themselves keep their ZIDs and do not notice; each puts
+its record again at its next check, up to `check_interval` (default 60 s)
+later. Until then, other BEAMs get `{:error, :not_found}` for its name, as if
+it were not there. If names must come back sooner, start bns with a shorter
+`:check_interval`; each check costs two Zenoh gets (on ESP32 a get takes about
+100 ms and blocks a scheduler, so keep it long there).
 
 ## Requirements
 
@@ -63,7 +75,7 @@ It runs on the BEAM (Mac, Linux, Nerves) with
 ```elixir
 def deps do
   [
-    {:bns, github: "biyooon-ex/bns"},
+    {:bns, github: "biyooon-ex/bns", tag: "v0.2.0"},
     # on the BEAM (Mac, Linux, Nerves)
     {:zenohex, "~> 0.10"}
     # or on AtomVM (ESP32)
@@ -159,13 +171,17 @@ treat it as a failure to look up, not as "not found".
 | --- | --- |
 | `:lookup_only` | Started without `:blid`. |
 | `:connecting` | Claiming the name. |
-| `:registered` | This BEAM holds the name. |
+| `:registered` | This BEAM held the name at its last check. |
 | `:disconnected` | This session is not connected to a router. |
 | `{:conflict, {:name_taken, buid}}` | Another live BEAM holds the name. bns keeps retrying. |
 | `{:conflict, :duplicate_buid}` | Another live session uses the same buid. |
 | `{:error, reason}` | Something else went wrong. |
 
 A conflict does not stop bns or your application.
+
+The status is the result of the last check. If the storage loses the record
+(zenohd restarted, for example), it stays `:registered` until the next check
+puts the record again.
 
 ### Options of `Bns.start_link/1`
 
@@ -252,6 +268,7 @@ The test helper starts its own zenohd on `127.0.0.1:17460` if `zenohd` is on
 the `PATH`; otherwise the integration tests are skipped. CI installs zenohd
 1.10.2 and sets `BNS_REQUIRE_ZENOHD=1`, which makes a missing zenohd an error.
 
+Changes between versions are in [CHANGELOG.md](CHANGELOG.md).
 Design notes (in Japanese) are in [docs/design_notes.md](docs/design_notes.md).
 Hardware checks are in [experiments/](experiments/).
 
@@ -272,7 +289,7 @@ BEAM（Mac、Linux、Nerves）では
 [Zenohex](https://github.com/biyooon-ex/zenohex) を、AtomVM（ESP32）では
 [ZenohexPico](https://github.com/biyooon-ex/zenohex_pico) を使って動きます。
 
-> **状況**: 開発の初期段階です（0.1.0、Hex には未公開）。API は変わることが
+> **状況**: 開発の初期段階です（0.2.0、Hex には未公開）。API は変わることが
 > あります。
 
 ## 用語
@@ -297,6 +314,18 @@ BEAM（Mac、Linux、Nerves）では
   名前を失いません。
 - 引くときは Zenoh の get でレコードを読みます。結果は 30 秒キャッシュします。
   変更の通知はありません。
+- 名前を持っている BEAM は、`check_interval`（既定 60 秒）ごとに自分の
+  レコードがあるかを確かめ、無ければ書き直します。
+
+### zenohd を再起動したあと
+
+storage がメモリなら、zenohd を再起動すると名前のレコードはすべて消えます。
+セッションが自分でつながり直した BEAM は、ZID も変わらないので気づかず、
+次の確認（最大で `check_interval`、既定 60 秒後）でレコードを書き直します。
+それまでは、ほかの BEAM がその名前を引くと `{:error, :not_found}` になり、
+いないように見えます。早く戻したいときは、`:check_interval` を短くして bns を
+起動してください。確認 1 回の費用は Zenoh の get 2 本です（ESP32 では get 1 回に
+約 100 ms かかり、その間スケジューラを塞ぐので、長めのままにしてください）。
 
 ## 必要なもの
 
@@ -324,7 +353,7 @@ BEAM（Mac、Linux、Nerves）では
 ```elixir
 def deps do
   [
-    {:bns, github: "biyooon-ex/bns"},
+    {:bns, github: "biyooon-ex/bns", tag: "v0.2.0"},
     # BEAM（Mac、Linux、Nerves）では
     {:zenohex, "~> 0.10"}
     # AtomVM（ESP32）では
@@ -420,13 +449,16 @@ BEAM は、名前を引くだけです。
 | --- | --- |
 | `:lookup_only` | `:blid` なしで起動した。 |
 | `:connecting` | 名乗っている途中。 |
-| `:registered` | この BEAM が名前を持っている。 |
+| `:registered` | 前の確認の時点で、この BEAM が名前を持っていた。 |
 | `:disconnected` | このセッションがルーターにつながっていない。 |
 | `{:conflict, {:name_taken, buid}}` | 生きているほかの BEAM が名前を持っている。名乗り直しを続ける。 |
 | `{:conflict, :duplicate_buid}` | 同じ buid の生きているセッションがほかにある。 |
 | `{:error, reason}` | そのほかの失敗。 |
 
 名前を取り合って負けても、bns もアプリも止まりません。
+
+状態は前の確認の結果です。storage からレコードが消えても（zenohd の再起動など）、
+次の確認でレコードを書き直すまでは `:registered` のままです。
 
 ### `Bns.start_link/1` の指定
 
@@ -514,6 +546,7 @@ mix test
 起動します。無ければ結合テストは飛ばされます。CI は zenohd 1.10.2 を入れ、
 `BNS_REQUIRE_ZENOHD=1` を付けて、zenohd が無いときは失敗にしています。
 
+版ごとの変更は [CHANGELOG.md](CHANGELOG.md)（英語）にあります。
 設計メモは [docs/design_notes.md](docs/design_notes.md) に、実機での確認は
 [experiments/](experiments/) にあります。
 
