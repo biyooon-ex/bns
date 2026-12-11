@@ -11,8 +11,12 @@ phototaxis からの依頼（`~/git/bns/docs/phototaxis_requests_handoff.md`、
   戻したいかは、アプリが `check_interval:` で決める。
 - README に、zenohd を再起動したあとの振る舞い（依頼の 4-1）と、
   `:registered` の意味（4-3）を書いた。
-- bns の API とコードの振る舞いは変えていない。phototaxis は bns を更新しなくても
-  よい（README と説明文が変わっただけ）。
+- bns の API とコードの振る舞いは、この依頼では変えていない（README と説明文が
+  変わっただけ）。
+- **bns は v0.2.0 に上げてほしい**。この回答の README の変更は v0.2.0 に入って
+  いる。mix.exs の依存は `{:bns, github: "biyooon-ex/bns", tag: "v0.2.0"}`。
+  変更点は `~/git/bns/CHANGELOG.md`。phototaxis が今使っている 83efe4e から
+  v0.2.0 までの違いは、上の README と `Bns.status/0` の説明だけで、コードは同じ。
 
 ## 依頼への答え
 
