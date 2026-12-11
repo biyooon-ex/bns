@@ -124,3 +124,18 @@ Mac で同じキーを Zenohex で watch して比べるときは
 - 空きメモリは約 103,500 バイトで安定。`list(fresh: true)` は約 215 ms。
 - ESP32 の電源を約 68 秒切ると、Mac が `cores3` を引き継いだ。電源を入れ直した
   ESP32 は `{:conflict, {:name_taken, <Mac の buid>}}` になった。
+
+2026-12-11 に 4（Supervisor と watch）を実行した。詳しくは設計メモの 7.7。
+
+- AtomVM の Supervisor の下で、MFA の指定で bns が起動し `:registered` になった。
+- watch: 1 回だけ届く、間の値は抜けて最後の値は届く、delete は届かない、
+  `interval 200` で次の回から約 231 ms おきになる、のいずれも期待どおり。
+- `kill` で部分木ごと起動し直し、新しい ZID で bns も watch も続いた。古い
+  セッションはルーターから消えていた。
+- 空きメモリは約 92,700 バイト（bns だけのときより約 10.8 KB 少ない）。kill を
+  4 回して 88,900〜90,900 の間で揺れ、kill のたびに減り続けることはなかった。
+- 続けて `kill` を 20 回（30 秒おき）。20 回とも起動し直して `:registered` と
+  watch に戻った。kill の 20 秒後の空きメモリは 89,136 から 87,888 へ、1 回
+  あたり約 60〜80 バイトずつ下がった（20 回目のあとは 88,872 に戻った）。
+  ターミナル 3 で使ったのは
+  `cd ~/git/bns && for i in $(seq 1 20); do mix run ~/git/bns/experiments/esp32_bns_check/mac_feed.exs kill; sleep 30; done`。

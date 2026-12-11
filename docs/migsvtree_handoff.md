@@ -2,8 +2,8 @@
 
 migsvtree からの変更依頼（`~/git/mig/migsvtree/docs/bns_requests_handoff.md`）への
 回答。依頼 1、2-a、2-b、3 はすべて bns（`~/git/bns`、main）に入れた。Mac では
-Zenohex と ZenohexPico の両方でテストが通っている（84 件）。**ESP32 の実機での
-確認はまだ**（2026-12-11 に行う予定。結果は bns の設計メモ 7.7 に書く）。
+Zenohex と ZenohexPico の両方でテストが通っている（84 件）。ESP32（CoreS3）の
+実機でも 2026-12-11 に確かめた（末尾の「ESP32 での確認」、bns の設計メモ 7.7）。
 
 bns 側の決定の記録は `~/git/bns/docs/design_notes.md` の決定 30〜33 と 7.7 にある。
 
@@ -137,18 +137,25 @@ iex> Bns.uuid?("cores3")
 false
 ```
 
-## まだ確かめていないこと
+## ESP32 での確認（2026-12-11）
 
-ESP32（CoreS3）での確認は 2026-12-11 に行う。手順は
-`~/git/bns/experiments/esp32_bns_check/README.md` の「4. Supervisor と watch の
-確認」。特に次の点。
+CoreS3（修正入りのファームウェア）で、`~/git/bns/experiments/esp32_bns_check`
+の README の「4. Supervisor と watch の確認」を行い、すべて期待どおりだった。
+詳しくは bns の設計メモ 7.7。API を変える必要は無い。
 
-1. AtomVM の `Supervisor` が `{Bns, opts}` の形の子と MFA の指定で bns を起動
-   できるか（AtomVM の関数の一覧に `Supervisor.child_spec/2` はあるので、動く
-   見込み）。
-2. ポーリングの watch が ESP32 で期待どおりに知らせるか、間隔の変更が効くか、
-   空きメモリがどれだけ減るか。
-3. セッションを持つプロセスを kill したとき、部分木ごと起動し直して bns と
-   watch が新しいセッションで続くか。
-
-結果によって API を変える必要が出たら、改めて知らせる。
+1. AtomVM の `Supervisor` が、依頼書の例と同じ形（`one_for_all`、セッションを
+   持つプロセスの後ろに `{Bns, session: {M, F, A}, zid: {M, F, A}, blid: ...}`）で
+   bns を起動でき、`:registered` になった。
+2. ポーリングの watch: 値は 1 回だけ届き、間の値は抜けても最後の値は届き、
+   delete は届かない。`set_poll_interval(ref, 200)` は次の回から効き、間隔は
+   約 231 ms（200 ms ＋ get 1 回の約 30 ms）になった。
+3. セッションを持つプロセスを kill すると、部分木ごと起動し直し、bns も watch も
+   新しいセッションで続いた（watch の再開は約 60 ms）。古いセッションは
+   ルーターから消えていた。起動し直した watch は、Storage にある今の値を
+   **もう一度知らせる**ので、受け取り側は起動し直しのあとの重複を
+   `handoff_id` などで捨てること。
+4. 空きメモリ: Supervisor、セッションを持つプロセス、watch を使うプロセス、
+   watch を足して約 10.8 KB 減り、約 92,700 バイト。続けて kill を 20 回
+   すると、20 回とも元に戻ったが、空きメモリは 1 回あたり約 60〜80 バイトずつ
+   下がった（漏れか断片化かは未確定）。セッションが頻繁に落ちて部分木の
+   起動し直しが数百回に及ぶ使い方では、気にしておく必要がある。
