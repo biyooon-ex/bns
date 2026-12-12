@@ -3,6 +3,17 @@
 Decision numbers refer to [docs/design_notes.md](docs/design_notes.md)
 (in Japanese).
 
+## Unreleased
+
+### Documentation
+
+- README, Notes for ESP32: zenoh-pico receives one value of at most about
+  3,900 bytes by default (`FRAG_MAX_SIZE` 4096); a larger one is silently not
+  received. The liveness answer grows by about 180 bytes per session connected
+  to the router, so an ESP32 with the default limit sees `{:error, :no_router}`
+  beyond about 19 sessions. Build the firmware with a larger `FRAG_MAX_SIZE`
+  to raise the limit.
+
 ## v0.2.0 (2026-12-11)
 
 Changes requested by migsvtree and phototaxis. Checked on the BEAM (Mac) and on

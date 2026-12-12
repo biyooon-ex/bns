@@ -257,6 +257,19 @@ patched zenoh-pico. See
 `Bns.Zenoh.watch/5` on ZenohexPico polls with get, so it needs that firmware
 too.
 
+zenoh-pico also limits the size of one value it can receive: `FRAG_MAX_SIZE`,
+4096 bytes by default, of which about 3,900 bytes are left for the value. A
+larger value is not received at all, and the get gives no error: on
+ZenohexPico, `Bns.Zenoh.get/4` gives `{:ok, []}` and `watch/5` tells nothing.
+This matters to bns itself: the router's answer to the liveness get
+(`@/*/router`) lists every session connected to the router, about 180 bytes
+each, so with the default limit an ESP32 cannot read it once about 19 sessions
+(of any application, not only bns) are connected. It then sees
+`{:error, :no_router}` and the status `:disconnected`. To raise the limit,
+build the firmware with a larger `FRAG_MAX_SIZE` (a CMake option of
+zenoh-pico, for example `-DFRAG_MAX_SIZE=8192`). The buffer is allocated once,
+on the first fragmented message, and kept while the session is open.
+
 ## Development
 
 ```sh
@@ -534,6 +547,18 @@ AtomVM のファームウェアを使ってください。作り方は
 [experiments/atomvm_patched_fw](experiments/atomvm_patched_fw/) にあります。
 ZenohexPico での `Bns.Zenoh.watch/5` は get でポーリングするので、このファーム
 ウェアが必要です。
+
+zenoh-pico には、1 つの値として受け取れる大きさの上限もあります
+（`FRAG_MAX_SIZE`、既定 4096 バイトで、値に使えるのは約 3,900 バイト）。超えた値は
+受け取られず、get はエラーにもなりません。ZenohexPico では `Bns.Zenoh.get/4` が
+`{:ok, []}` を返し、`watch/5` は何も知らせません。これは bns 自身にも関わります。
+生存確認の get（`@/*/router`）へのルーターの答えには、ルーターにつながっている
+すべてのセッション（bns 以外のアプリのものも含む）が 1 つ約 180 バイトで並ぶ
+ので、既定の上限では、約 19 セッションを超えると ESP32 はこれを読めず、
+`{:error, :no_router}` と状態 `:disconnected` になります。上限を上げるには、
+ファームウェアを大きな `FRAG_MAX_SIZE`（zenoh-pico の CMake の指定。例えば
+`-DFRAG_MAX_SIZE=8192`）でビルドしてください。このバッファは、分割された値を
+最初に受け取ったときに 1 回だけ確保され、セッションが開いている間保持されます。
 
 ## 開発
 
