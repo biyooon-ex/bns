@@ -11,7 +11,7 @@ It runs on the BEAM (Mac, Linux, Nerves) with
 [Zenohex](https://github.com/biyooon-ex/zenohex), and on AtomVM (ESP32) with
 [ZenohexPico](https://github.com/biyooon-ex/zenohex_pico).
 
-> **Status**: early development (0.2.1). The API may change.
+> **Status**: early development (0.2.2). The API may change.
 
 ## Terms
 
@@ -75,7 +75,7 @@ it were not there. If names must come back sooner, start bns with a shorter
 ```elixir
 def deps do
   [
-    {:bns, "~> 0.2.1"},
+    {:bns, "~> 0.2.2"},
     # on the BEAM (Mac, Linux, Nerves)
     {:zenohex, "~> 0.10"}
     # or on AtomVM (ESP32)
@@ -302,7 +302,7 @@ BEAM（Mac、Linux、Nerves）では
 [Zenohex](https://github.com/biyooon-ex/zenohex) を、AtomVM（ESP32）では
 [ZenohexPico](https://github.com/biyooon-ex/zenohex_pico) を使って動きます。
 
-> **状況**: 開発の初期段階です（0.2.1）。API は変わることが
+> **状況**: 開発の初期段階です（0.2.2）。API は変わることが
 > あります。
 
 ## 用語
@@ -366,7 +366,7 @@ storage がメモリなら、zenohd を再起動すると名前のレコード�
 ```elixir
 def deps do
   [
-    {:bns, "~> 0.2.1"},
+    {:bns, "~> 0.2.2"},
     # BEAM（Mac、Linux、Nerves）では
     {:zenohex, "~> 0.10"}
     # AtomVM（ESP32）では

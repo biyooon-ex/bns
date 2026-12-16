@@ -3,6 +3,10 @@
 Decision numbers refer to [docs/design_notes.md](https://github.com/biyooon-ex/bns/blob/main/docs/design_notes.md)
 (in Japanese).
 
+## v0.2.2 (2026-12-16)
+
+Same code and documents as v0.2.1. Merges a README edit made on GitHub.
+
 ## v0.2.1 (2026-12-16)
 
 First release on Hex. No change to the API.
