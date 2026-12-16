@@ -5,11 +5,11 @@ Decision numbers refer to [docs/design_notes.md](https://github.com/biyooon-ex/b
 
 ## v0.2.2 (2026-12-16)
 
-Same code and documents as v0.2.1. Merges a README edit made on GitHub.
+First release on Hex. Same code and documents as v0.2.1.
 
 ## v0.2.1 (2026-12-16)
 
-First release on Hex. No change to the API.
+Published on Hex and then reverted. No change to the API.
 
 ### Documentation
 
