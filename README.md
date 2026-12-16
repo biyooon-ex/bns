@@ -1,4 +1,4 @@
-# bns — BEAM Name System
+# bns — Beyooon Name System
 
 *日本語の説明は後半にあります (Japanese follows the English text).*
 
