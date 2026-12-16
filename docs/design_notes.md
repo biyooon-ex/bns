@@ -1,6 +1,6 @@
 # bns 設計メモ
 
-bns（BEAM Name System）の設計を考え直すためのメモ（2026-12-09 作成）。
+bns（Biyooon Name System）の設計を考え直すためのメモ（2026-12-09 作成）。
 
 出発点は migsvtree から引き継いだ [buid_blid_handoff.md](buid_blid_handoff.md)。
 引き継ぎ文書は migsvtree の文脈で考えたものなので、bns を独立したライブラリ

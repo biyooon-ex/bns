@@ -4,13 +4,14 @@ defmodule Bns.MixProject do
   def project do
     [
       app: :bns,
-      version: "0.2.0",
+      version: "0.2.1",
       elixir: "~> 1.20",
       start_permanent: Mix.env() == :prod,
       elixirc_paths: elixirc_paths(Mix.env()),
       deps: deps(),
-      description: "BEAM Name System: human-readable names for BEAMs over Zenoh",
-      package: package()
+      description: "Biyooon Name System: human-readable names for BEAMs over Zenoh",
+      package: package(),
+      docs: docs()
     ]
   end
 
@@ -18,6 +19,13 @@ defmodule Bns.MixProject do
     [
       licenses: ["Apache-2.0"],
       links: %{"GitHub" => "https://github.com/biyooon-ex/bns"}
+    ]
+  end
+
+  defp docs do
+    [
+      main: "readme",
+      extras: ["README.md", "CHANGELOG.md"]
     ]
   end
 
@@ -38,7 +46,8 @@ defmodule Bns.MixProject do
       # BEAM (Mac, Linux, Nerves), ZenohexPico on AtomVM.
       {:zenohex, "~> 0.9", optional: true},
       # Same version as the AtomVM firmware (experiments/atomvm_patched_fw).
-      {:zenohex_pico, "== 0.1.0-alpha.5", optional: true}
+      {:zenohex_pico, "== 0.1.0-alpha.5", optional: true},
+      {:ex_doc, "~> 0.40", only: :dev, runtime: false}
     ]
   end
 end

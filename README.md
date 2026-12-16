@@ -1,4 +1,4 @@
-# bns — BEAM Name System
+# bns — Biyooon Name System
 
 *日本語の説明は後半にあります (Japanese follows the English text).*
 
@@ -11,7 +11,7 @@ It runs on the BEAM (Mac, Linux, Nerves) with
 [Zenohex](https://github.com/biyooon-ex/zenohex), and on AtomVM (ESP32) with
 [ZenohexPico](https://github.com/biyooon-ex/zenohex_pico).
 
-> **Status**: early development (0.2.0, not on Hex). The API may change.
+> **Status**: early development (0.2.1). The API may change.
 
 ## Terms
 
@@ -75,7 +75,7 @@ it were not there. If names must come back sooner, start bns with a shorter
 ```elixir
 def deps do
   [
-    {:bns, github: "biyooon-ex/bns", tag: "v0.2.0"},
+    {:bns, "~> 0.2.1"},
     # on the BEAM (Mac, Linux, Nerves)
     {:zenohex, "~> 0.10"}
     # or on AtomVM (ESP32)
@@ -253,7 +253,7 @@ zenoh-pico 1.10.2 on ESP32 stops sending keep-alives while it waits for data,
 so the router drops the session about 10 s after each get. Until the upstream
 fix (zenoh-pico PR #1361) is released, use an AtomVM firmware built with the
 patched zenoh-pico. See
-[experiments/atomvm_patched_fw](experiments/atomvm_patched_fw/).
+[experiments/atomvm_patched_fw](https://github.com/biyooon-ex/bns/tree/main/experiments/atomvm_patched_fw/).
 `Bns.Zenoh.watch/5` on ZenohexPico polls with get, so it needs that firmware
 too.
 
@@ -282,16 +282,16 @@ the `PATH`; otherwise the integration tests are skipped. CI installs zenohd
 1.10.2 and sets `BNS_REQUIRE_ZENOHD=1`, which makes a missing zenohd an error.
 
 Changes between versions are in [CHANGELOG.md](CHANGELOG.md).
-Design notes (in Japanese) are in [docs/design_notes.md](docs/design_notes.md).
-Hardware checks are in [experiments/](experiments/).
+Design notes (in Japanese) are in [docs/design_notes.md](https://github.com/biyooon-ex/bns/blob/main/docs/design_notes.md).
+Hardware checks are in [experiments/](https://github.com/biyooon-ex/bns/tree/main/experiments/).
 
 ## License
 
-Apache License 2.0. See [LICENSE](LICENSE).
+Apache License 2.0. See [LICENSE](https://github.com/biyooon-ex/bns/blob/main/LICENSE).
 
 ---
 
-# bns — BEAM Name System（日本語）
+# bns — Biyooon Name System（日本語）
 
 bns は、[Zenoh](https://zenoh.io/) の上で BEAM に人が読める名前を付ける
 ライブラリです。手本は mDNS / DNS-SD です。BEAM が `"cores3"` のような名前を
@@ -302,7 +302,7 @@ BEAM（Mac、Linux、Nerves）では
 [Zenohex](https://github.com/biyooon-ex/zenohex) を、AtomVM（ESP32）では
 [ZenohexPico](https://github.com/biyooon-ex/zenohex_pico) を使って動きます。
 
-> **状況**: 開発の初期段階です（0.2.0、Hex には未公開）。API は変わることが
+> **状況**: 開発の初期段階です（0.2.1）。API は変わることが
 > あります。
 
 ## 用語
@@ -366,7 +366,7 @@ storage がメモリなら、zenohd を再起動すると名前のレコード�
 ```elixir
 def deps do
   [
-    {:bns, github: "biyooon-ex/bns", tag: "v0.2.0"},
+    {:bns, "~> 0.2.1"},
     # BEAM（Mac、Linux、Nerves）では
     {:zenohex, "~> 0.10"}
     # AtomVM（ESP32）では
@@ -544,7 +544,7 @@ ESP32 の zenoh-pico 1.10.2 は、データを待つ間 keep-alive を送らな�
 get のたびに約 10 秒後にルーターからセッションを切られます。上流の修正
 （zenoh-pico の PR #1361）が出るまでは、修正を当てた zenoh-pico でビルドした
 AtomVM のファームウェアを使ってください。作り方は
-[experiments/atomvm_patched_fw](experiments/atomvm_patched_fw/) にあります。
+[experiments/atomvm_patched_fw](https://github.com/biyooon-ex/bns/tree/main/experiments/atomvm_patched_fw/) にあります。
 ZenohexPico での `Bns.Zenoh.watch/5` は get でポーリングするので、このファーム
 ウェアが必要です。
 
@@ -572,9 +572,9 @@ mix test
 `BNS_REQUIRE_ZENOHD=1` を付けて、zenohd が無いときは失敗にしています。
 
 版ごとの変更は [CHANGELOG.md](CHANGELOG.md)（英語）にあります。
-設計メモは [docs/design_notes.md](docs/design_notes.md) に、実機での確認は
-[experiments/](experiments/) にあります。
+設計メモは [docs/design_notes.md](https://github.com/biyooon-ex/bns/blob/main/docs/design_notes.md) に、実機での確認は
+[experiments/](https://github.com/biyooon-ex/bns/tree/main/experiments/) にあります。
 
 ## ライセンス
 
-Apache License 2.0 です。[LICENSE](LICENSE) を見てください。
+Apache License 2.0 です。[LICENSE](https://github.com/biyooon-ex/bns/blob/main/LICENSE) を見てください。

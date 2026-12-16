@@ -1,12 +1,17 @@
 # Changelog
 
-Decision numbers refer to [docs/design_notes.md](docs/design_notes.md)
+Decision numbers refer to [docs/design_notes.md](https://github.com/biyooon-ex/bns/blob/main/docs/design_notes.md)
 (in Japanese).
 
-## Unreleased
+## v0.2.1 (2026-12-16)
+
+First release on Hex. No change to the API.
 
 ### Documentation
 
+- bns now stands for Biyooon Name System (was BEAM Name System).
+- README: install from Hex (`{:bns, "~> 0.2.1"}`). Links to files in the
+  repository point to GitHub, so they work on HexDocs.
 - README, Notes for ESP32: zenoh-pico receives one value of at most about
   3,900 bytes by default (`FRAG_MAX_SIZE` 4096); a larger one is silently not
   received. The liveness answer grows by about 180 bytes per session connected

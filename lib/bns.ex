@@ -1,7 +1,7 @@
 defmodule Bns do
   @moduledoc """
-  BEAM Name System: gives BEAMs human-readable names (blids) over Zenoh, in
-  the manner of mDNS / DNS-SD.
+  Biyooon Name System: gives BEAMs human-readable names (blids) over Zenoh,
+  in the manner of mDNS / DNS-SD.
 
   Each BEAM has a buid, a UUID fixed to the device (`Bns.Buid`), and may
   claim a blid, a name of `[a-zA-Z0-9_-]`, 1 to 63 characters, that does
