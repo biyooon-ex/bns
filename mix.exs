@@ -42,7 +42,7 @@ defmodule Bns.MixProject do
   # Run "mix help deps" to learn about dependencies.
   defp deps do
     [
-      # The application chooses one (design notes, decision 19): Zenohex on the
+      # The application chooses one: Zenohex on the
       # BEAM (Mac, Linux, Nerves), ZenohexPico on AtomVM.
       {:zenohex, "~> 0.9", optional: true},
       # Same version as the AtomVM firmware (experiments/atomvm_patched_fw).

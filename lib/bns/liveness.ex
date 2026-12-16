@@ -1,9 +1,9 @@
 defmodule Bns.Liveness do
   @moduledoc """
-  Which Zenoh sessions are alive (design notes, decision 11, option C).
+  Which Zenoh sessions are alive.
 
   A get on `@/*/router` reaches every router. Each router answers with one
-  JSON document listing the sessions connected to it (design notes 2.3):
+  JSON document listing the sessions connected to it:
 
       {"zid":"<router>", "sessions":[{"peer":"<ZID>","whatami":"client",...}], ...}
 
@@ -12,9 +12,9 @@ defmodule Bns.Liveness do
   """
 
   @selector "@/*/router"
-  # A router always answers, so an empty answer is retried a little
-  # (design notes, decision 34). Measured on Zenohex 0.10.2, this get never
-  # came back empty, but it costs nothing when it does not.
+  # A router always answers, so an empty answer is retried a little.
+  # Measured on Zenohex 0.10.2, this get never came back empty, but it
+  # costs nothing when it does not.
   @empty_retries 2
   @empty_retry_ms 5
 

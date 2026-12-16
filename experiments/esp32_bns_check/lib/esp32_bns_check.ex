@@ -7,11 +7,11 @@ defmodule Esp32BnsCheck do
      既定の Zenoh ライブラリ、buid、ZID）。
   2. `one_for_all` の Supervisor の下に、セッションを持つ
      `Esp32BnsCheck.ZenohSession`、bns、watch を使う `Esp32BnsCheck.Inbox` を
-     この順に並べる（設計メモの決定 30）。bns には `:session` と `:zid` を
+     この順に並べる。bns には `:session` と `:zid` を
      `{M, F, A}` で渡す。名前は `@blid`。
   3. `@report_ms` ごとに、状態、名前の一覧（キャッシュを使わない）、自分の名前の
      正引き、空きメモリを出す。
-  4. `Esp32BnsCheck.Inbox` が `Bns.Zenoh.watch/5` で受けた値を出す（決定 32）。
+  4. `Esp32BnsCheck.Inbox` が `Bns.Zenoh.watch/5` で受けた値を出す。
 
   Mac 側では `mac_node.exs` で Zenohex のノードを動かし、互いに引けるかを見る
   （README）。

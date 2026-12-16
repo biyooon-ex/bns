@@ -1,6 +1,6 @@
 defmodule Esp32BnsCheck.ZenohSession do
   @moduledoc """
-  Zenoh のセッションを開いて持つプロセス（アプリ側のコードの例。bns の決定 30）。
+  Zenoh のセッションを開いて持つプロセス（アプリ側のコードの例）。
 
   `one_for_all` の Supervisor の先頭に置き、bns と `Esp32BnsCheck.Inbox` には
   `session/0` と `zid/0` を `{M, F, A}` で渡す。このプロセスが落ちると部分木ごと

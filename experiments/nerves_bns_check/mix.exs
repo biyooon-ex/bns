@@ -43,7 +43,7 @@ defmodule NervesBnsCheck.MixProject do
       # See config/host.exs for usage.
       {:nerves_runtime, "~> 0.13.12"},
 
-      # bns from this repository, used with Zenohex (design notes, decision 19).
+      # bns from this repository, used with Zenohex.
       {:bns, path: "../.."},
       {:zenohex, "~> 0.10"},
 

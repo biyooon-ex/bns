@@ -1,6 +1,6 @@
 # esp32_zid_check
 
-bns の設計メモ [docs/design_notes.md](../../docs/design_notes.md) の 2.3
+bns の設計メモ（非公開）の 2.3
 （buid を Zenoh の ZID にし、生存確認をルーターの接続一覧で行う案）を、ESP32
 の実機（M5Stack CoreS3、AtomVM + zenohex_pico）で確かめるためのアプリです。
 開発機（Zenohex）では確認済みで、ここでは ESP32（zenoh-pico）でも同じことが

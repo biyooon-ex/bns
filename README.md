@@ -282,7 +282,6 @@ the `PATH`; otherwise the integration tests are skipped. CI installs zenohd
 1.10.2 and sets `BNS_REQUIRE_ZENOHD=1`, which makes a missing zenohd an error.
 
 Changes between versions are in [CHANGELOG.md](CHANGELOG.md).
-Design notes (in Japanese) are in [docs/design_notes.md](https://github.com/biyooon-ex/bns/blob/main/docs/design_notes.md).
 Hardware checks are in [experiments/](https://github.com/biyooon-ex/bns/tree/main/experiments/).
 
 ## License
@@ -572,8 +571,7 @@ mix test
 `BNS_REQUIRE_ZENOHD=1` を付けて、zenohd が無いときは失敗にしています。
 
 版ごとの変更は [CHANGELOG.md](CHANGELOG.md)（英語）にあります。
-設計メモは [docs/design_notes.md](https://github.com/biyooon-ex/bns/blob/main/docs/design_notes.md) に、実機での確認は
-[experiments/](https://github.com/biyooon-ex/bns/tree/main/experiments/) にあります。
+実機での確認は [experiments/](https://github.com/biyooon-ex/bns/tree/main/experiments/) にあります。
 
 ## ライセンス
 

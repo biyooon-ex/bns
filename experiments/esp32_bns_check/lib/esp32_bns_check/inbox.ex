@@ -1,13 +1,13 @@
 defmodule Esp32BnsCheck.Inbox do
   @moduledoc """
-  `Bns.Zenoh.watch/5` の確認（bns の決定 32）。`bns/check/inbox/**` を watch し、
+  `Bns.Zenoh.watch/5` の確認。`bns/check/inbox/**` を watch し、
   届いた値をシリアルに出す（前の通知からの経過時間付き）。
 
   Mac の `mac_feed.exs` が書く次のキーは、命令としても扱う。
 
   - `bns/check/inbox/interval` — payload の整数（ms）を `set_poll_interval/2` に渡す。
   - `bns/check/inbox/kill` — `Esp32BnsCheck.ZenohSession` を kill する
-    （`one_for_all` で部分木ごと起動し直すことの確認。bns の決定 30）。
+    （`one_for_all` で部分木ごと起動し直すことの確認）。
 
   起動した時点ですでにある値は、watch が最初に一度知らせてくるが、命令としては
   扱わない（起動し直すたびに kill されないように）。そのため、watch の前に get で

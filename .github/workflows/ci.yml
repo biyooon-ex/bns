@@ -15,9 +15,9 @@ jobs:
     env:
       MIX_ENV: test
       # zenohex_pico clones zenoh-pico for the host NIF; without this it stops
-      # at a yes/no prompt (design notes 7.4).
+      # at a yes/no prompt.
       ZENOHEX_PICO_AUTO_GIT_CLONE: "1"
-      # Fail instead of skipping the :zenohd tests (design notes, decision 24).
+      # Fail instead of skipping the :zenohd tests.
       BNS_REQUIRE_ZENOHD: "1"
       # Same version as the Mac (Homebrew) and the ESP32 firmware's zenoh-pico.
       ZENOH_VERSION: "1.10.2"

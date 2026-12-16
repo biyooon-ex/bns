@@ -27,7 +27,7 @@ defmodule Bns.RecordTest do
       refute Record.valid_name?(:atom)
     end
 
-    test "rejects names that have the form of a UUID, in either case (decision 33)" do
+    test "rejects names that have the form of a UUID, in either case" do
       refute Record.valid_name?(@buid)
       refute Record.valid_name?(String.upcase(@buid))
       # One character off the UUID form is an ordinary name.

@@ -1,8 +1,5 @@
 # Changelog
 
-Decision numbers refer to [docs/design_notes.md](https://github.com/biyooon-ex/bns/blob/main/docs/design_notes.md)
-(in Japanese).
-
 ## v0.2.2 (2026-12-16)
 
 First release on Hex. Same code and documents as v0.2.1.
@@ -32,34 +29,34 @@ ESP32 (M5Stack CoreS3).
 
 - A blid that has the form of a UUID (8-4-4-4-12 hexadecimal digits with
   hyphens, either case) is refused with `{:error, :invalid_blid}`, so that a
-  UUID is always a buid (decision 33).
+  UUID is always a buid.
 
 ### Added
 
 - `Bns.start_link/1` takes `:session` and `:zid` as `{M, F, A}` as well as
   values. The MFA is called when bns starts, so bns can be a supervisor child
-  after the process that holds the session (decision 30).
+  after the process that holds the session.
 - `Bns.child_spec/1`. The child id is the `:name` option (default `Bns`).
 - `Bns.Zenoh` is now a public API: `put/4`, `get/4`, `delete/3`, `zid/2`,
-  `default_impl/0`, `timestamp_time/1` (decision 31).
+  `default_impl/0`, `timestamp_time/1`.
 - `Bns.Zenoh.watch/5`, `unwatch/1` and `set_poll_interval/2`: tell a process
   the current and then each newer value under a key expression, as
   `{:zenoh_watch, ref, %{key_expr: k, payload: p, timestamp: t}}`. A subscriber
   on Zenohex, polling with get on ZenohexPico (default every 1000 ms).
-  Deletions are not told (decision 32).
-- `Bns.uuid?/1`: tells a buid from a blid (decision 33).
+  Deletions are not told.
+- `Bns.uuid?/1`: tells a buid from a blid.
 
 ### Changed
 
 - The liveness get (`@/*/router`) is tried again twice, 5 ms apart, when it
-  gives no answer, before lookups give `{:error, :no_router}` (decision 34).
+  gives no answer, before lookups give `{:error, :no_router}`.
 
 ### Documentation
 
 - README: running bns under a supervisor, the `Bns.Zenoh` layer,
   `{:error, :not_found}` versus `{:error, :no_router}`, what happens after
   zenohd restarts, and that `:registered` is the result of the last check
-  (decision 35).
+ .
 
 ## v0.1.0 (2026-12-10)
 

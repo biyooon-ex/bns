@@ -23,7 +23,7 @@ defmodule Bns.ZidTest do
       assert buggy_pico_parse(uuid) == elem(Zid.uuid_to_bytes(uuid), 1)
     end
 
-    # The UUID from design notes 2.3 has a high digit in byte 9, so the
+    # This UUID has a high digit in byte 9, so the
     # unfixed parser reads it differently: 0x23 becomes 0x03.
     uuid = "01234567-89ab-cdef-0123-456789abcdef"
     assert <<_::binary-size(9), 0x03, _::binary>> = buggy_pico_parse(uuid)

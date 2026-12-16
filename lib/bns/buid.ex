@@ -4,7 +4,7 @@ defmodule Bns.Buid do
 
   A buid identifies a BEAM machine-wise: it is unique and stays the same
   across restarts. It is a name-based UUID (version 5, SHA-1) made from a
-  value fixed to the device (decision 28):
+  value fixed to the device:
 
       buid = uuid_v5(namespace(), device_seed <> "/" <> instance)
 

@@ -1,12 +1,12 @@
 defmodule Bns.Zenoh do
   @moduledoc """
-  A thin layer over Zenohex and ZenohexPico (design notes, decision 19).
+  A thin layer over Zenohex and ZenohexPico.
 
-  This module is a public API (decision 31). Applications that run on both
+  This module is a public API. Applications that run on both
   the BEAM (Zenohex) and AtomVM (ZenohexPico) may use it instead of writing
   the same layer themselves. bns keeps what is written here compatible.
 
-  It works on a session that the application opened (decision 17):
+  It works on a session that the application opened:
 
   | | Zenohex | ZenohexPico |
   | --- | --- | --- |
@@ -61,7 +61,7 @@ defmodule Bns.Zenoh do
   def get(ZenohexPico, session, selector, timeout) do
     case ZenohexPico.Session.get(session, selector, timeout) do
       # ZenohexPico alpha.5 reports a query with no replies as {:error, :timeout},
-      # returned at once, not after the timeout (design notes 7.4).
+      # returned at once, not after the timeout.
       {:error, :timeout} -> {:ok, []}
       result -> normalize_get(result)
     end
@@ -88,7 +88,7 @@ defmodule Bns.Zenoh do
   def zid(ZenohexPico, _session), do: {:error, :unsupported}
 
   @doc """
-  Watches the values under `key_expr` and tells `pid` about them (decision 32).
+  Watches the values under `key_expr` and tells `pid` about them.
 
   `pid` gets the current values once, then each newer value, as
 
@@ -107,9 +107,8 @@ defmodule Bns.Zenoh do
     bounds how long a get blocks a scheduler thread when zenohd is out of
     reach.
 
-  On ESP32, polling needs the AtomVM firmware with the patched zenoh-pico
-  (design notes, decision 25); without it the router drops the session about
-  10 s after each get.
+  On ESP32, polling needs the AtomVM firmware with the patched zenoh-pico;
+  without it the router drops the session about 10 s after each get.
   """
   @spec watch(impl(), session(), binary(), pid(), keyword()) ::
           {:ok, Bns.Zenoh.Watch.ref()} | {:error, term()}
@@ -132,7 +131,7 @@ defmodule Bns.Zenoh do
   The time part of a Zenoh timestamp `"<RFC 3339>/<ZID>"`.
 
   Both libraries write the time with 9 fractional digits in UTC (`Z`), so
-  these strings compare in time order (design notes, decision 14). The ZID
+  these strings compare in time order. The ZID
   part is written differently by the two libraries and is not used.
 
       iex> Bns.Zenoh.timestamp_time("2026-12-10T06:28:41.500549999Z/60d44830c110eea4e0c8a06a5b6803d6")

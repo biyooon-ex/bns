@@ -14,7 +14,7 @@ defmodule Bns.ZenohTest do
     assert Zenoh.zid(ZenohexPico, :session) == {:error, :unsupported}
   end
 
-  describe "Liveness.retry_empty/3 (decision 34)" do
+  describe "Liveness.retry_empty/3" do
     # A get that gives each of `answers` in turn, counting the calls.
     defp scripted(answers) do
       {:ok, agent} = Agent.start_link(fn -> answers end)

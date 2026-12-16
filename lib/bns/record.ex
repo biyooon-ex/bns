@@ -2,13 +2,13 @@ defmodule Bns.Record do
   @moduledoc """
   Keys and values of bns records stored in Zenoh.
 
-  A key has the form `bns/v1/<type>/<name>/<buid>` (design notes, decision 6).
+  A key has the form `bns/v1/<type>/<name>/<buid>`.
   The last element is always the buid of the writer. The only type in the
-  first version is `name` (decision 10), so the record that gives a BEAM its
+  first version is `name`, so the record that gives a BEAM its
   name is `bns/v1/name/<blid>/<buid>`.
 
-  The value is JSON (decision 5). It holds the ZID of the writer's Zenoh
-  session, which is used to check that the writer is alive (decision 11):
+  The value is JSON. It holds the ZID of the writer's Zenoh
+  session, which is used to check that the writer is alive:
 
       {"zid":"efcdab8967452301efcdab8967452301"}
 
@@ -22,10 +22,10 @@ defmodule Bns.Record do
   @prefix "bns/v1"
   @max_name_length 63
 
-  @typedoc "A name or a type name: `[a-zA-Z0-9_-]`, 1 to 63 bytes, not a UUID (decision 7)."
+  @typedoc "A name or a type name: `[a-zA-Z0-9_-]`, 1 to 63 bytes, not a UUID."
   @type name :: binary()
 
-  @typedoc "A buid: a UUID in lowercase with hyphens, 36 characters (decision 6)."
+  @typedoc "A buid: a UUID in lowercase with hyphens, 36 characters."
   @type buid :: binary()
 
   @type value :: %{zid: binary()}
@@ -33,9 +33,8 @@ defmodule Bns.Record do
   @doc """
   Returns true if `name` can be used as a name or a type name.
 
-  A name that has the form of a UUID is not allowed (decision 7, added by
-  decision 33), so that a string can always be told to be a buid or a blid:
-  `uuid?/1` true means a buid.
+  A name that has the form of a UUID is not allowed, so that a string can
+  always be told to be a buid or a blid: `uuid?/1` true means a buid.
 
       iex> Bns.Record.valid_name?("esp32-a_1")
       true

@@ -2,26 +2,26 @@ defmodule Bns.Lookup do
   @moduledoc """
   Forward lookup, reverse lookup and the list of names.
 
-  Lookups run in the calling process, not in `Bns.Server` (design notes,
-  section 7): the server only puts the session and settings into its ETS
-  table, and callers do the Zenoh gets themselves.
+  Lookups run in the calling process, not in `Bns.Server`: the server
+  only puts the session and settings into its ETS table, and callers do the
+  Zenoh gets themselves.
 
   ## How the table of names is made
 
   Every lookup reads all `name` records (`bns/v1/name/*/*`) and the live ZIDs
   (`@/*/router`), then resolves them into one table:
 
-  1. For each buid, only the record with the newest timestamp counts
-     (decision 15). A BEAM that renamed itself on ZenohexPico cannot delete
-     its old record; this makes the old name go away.
-  2. A record counts only while its ZID is live (decision 11).
-  3. For each name, the record with the oldest timestamp wins (decision 14).
+  1. For each buid, only the record with the newest timestamp counts.
+     A BEAM that renamed itself on ZenohexPico cannot delete its old record;
+     this makes the old name go away.
+  2. A record counts only while its ZID is live.
+  3. For each name, the record with the oldest timestamp wins.
      Equal timestamps go to the smaller buid.
 
   Reading all records instead of only `bns/v1/name/<blid>/*` is needed for
-  step 1, and cheap at the scale bns aims at (tens of BEAMs, decision 3).
-  The resolved table is cached for `cache_ttl` milliseconds (decision 22);
-  `fresh: true` skips the cache (decision 20).
+  step 1, and cheap at the scale bns aims at (tens of BEAMs).
+  The resolved table is cached for `cache_ttl` milliseconds;
+  `fresh: true` skips the cache.
 
   This module must run on AtomVM; it uses only the `Enum`, `Map` and `MapSet`
   functions that AtomVM has, plus `:lists` and `:maps`.

@@ -1,6 +1,6 @@
 defmodule Esp32ZidCheck do
   @moduledoc """
-  bns の設計メモ（docs/design_notes.md）2.3 の確認を、ESP32（M5Stack CoreS3、
+  bns の設計メモ（非公開）2.3 の確認を、ESP32（M5Stack CoreS3、
   AtomVM + zenohex_pico）で行う。結果はすべてシリアルに出す。
 
   セッションは「open が ok を返し、続けて `@/*/router` の get が通ったら使える」

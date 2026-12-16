@@ -1,11 +1,12 @@
 defmodule Bns.Server do
   @moduledoc """
-  Claims and keeps this BEAM's name (design notes, decisions 13 to 16).
+  Claims and keeps this BEAM's name.
 
   Started either by the application process that opened the Zenoh session,
-  after opening it (decision 26), or as a supervisor child after the session
-  owner, with `:session` (and `:zid`) given as `{M, F, A}` (decision 30). It owns an ETS table named after the server,
-  holding the session and settings for `Bns.Lookup` and the lookup cache.
+  after opening it, or as a supervisor child after the session owner, with
+  `:session` (and `:zid`) given as `{M, F, A}`. It owns an ETS table named
+  after the server, holding the session and settings for `Bns.Lookup` and
+  the lookup cache.
 
   ## Claiming a name
 
@@ -14,18 +15,18 @@ defmodule Bns.Server do
 
   1. Read all `name` records and the live ZIDs (`Bns.Lookup.fetch/3`).
   2. If this session's ZID is not live, the status is `:disconnected`
-     (decision 13: do not trust a successful open alone).
+     (a successful open alone is not trusted).
   3. If a record with this buid has a different live ZID, another BEAM runs
      with the same buid: `{:conflict, :duplicate_buid}`. Nothing is written.
   4. If this BEAM's record (same key, same ZID) is missing, probe: if another
      live buid holds the name, `{:conflict, {:name_taken, buid}}` and nothing
      is written. Otherwise put the record (this also restores it after a
-     zenohd restart, decision 16), delete this buid's records under other
-     names where the library can delete (decision 15), wait `settle`
+     zenohd restart), delete this buid's records under other
+     names where the library can delete, wait `settle`
      milliseconds, and read again.
   5. Resolve (`Bns.Lookup.resolve/2`): if this buid holds the name,
-     `:registered`; otherwise `{:conflict, {:name_taken, buid}}` (decision 14:
-     the older record wins).
+     `:registered`; otherwise `{:conflict, {:name_taken, buid}}` (the older
+     record wins).
 
   A conflict does not stop the server or the application. The losing BEAM
   keeps checking, and takes the name if the holder goes away.
@@ -112,7 +113,7 @@ defmodule Bns.Server do
   end
 
   # `{M, F, A}` is applied here, in init, so that a restarted server picks up
-  # the session (or ZID) of the restarted session owner (decision 30). The
+  # the session (or ZID) of the restarted session owner. The
   # return value is used as is. Sessions are references, so a 3-tuple of an
   # atom, an atom and a list is never a value.
   defp apply_mfa({m, f, a}) when is_atom(m) and is_atom(f) and is_list(a), do: apply(m, f, a)
@@ -122,7 +123,7 @@ defmodule Bns.Server do
   defp check_blid(blid), do: if(Record.valid_name?(blid), do: :ok, else: {:error, :invalid_blid})
 
   # The ZID in router form. ZenohexPico cannot tell its ZID, so the
-  # application must pass the :session_zid it used (decision 18); a lookup-only
+  # application must pass the :session_zid it used; a lookup-only
   # server does not need one.
   defp session_zid(opts, impl, session, blid) do
     case Keyword.fetch(opts, :zid) do
@@ -212,7 +213,7 @@ defmodule Bns.Server do
     payload = Record.encode_value(%{zid: state.zid})
 
     with :ok <- Zenoh.put(state.impl, state.session, key, payload) do
-      # Old names of this buid (decision 15). ZenohexPico cannot delete; the
+      # Old names of this buid. ZenohexPico cannot delete; the
       # newer timestamp then makes them ineffective.
       Enum.each(records, fn r ->
         if r.buid == state.buid and r.blid != state.blid do

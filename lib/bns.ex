@@ -12,13 +12,13 @@ defmodule Bns do
   ## Starting
 
   bns does not open a Zenoh session. The application opens one and then
-  starts bns from the same process (design notes, decisions 17 and 26):
+  starts bns from the same process:
 
       {:ok, session} = Zenohex.Session.open(config)
       {:ok, _pid} = Bns.start_link(session: session, blid: "esp32a")
 
   On ZenohexPico (AtomVM), pass the ZID the session was opened with, since
-  ZenohexPico cannot tell it (decision 18). `Bns.Zid.new/0` makes one:
+  ZenohexPico cannot tell it. `Bns.Zid.new/0` makes one:
 
       zid = Bns.Zid.new()
       {:ok, config} = ZenohexPico.Config.default()
@@ -31,7 +31,7 @@ defmodule Bns do
   When a process of the application opens and holds the session, start bns
   after it under a `one_for_all` supervisor, and give `:session` (and
   `:zid`) as `{M, F, A}`. bns calls it when it starts, so after a restart it
-  gets the new session (decision 30). AtomVM's `supervisor` has no
+  gets the new session. AtomVM's `supervisor` has no
   `rest_for_one`, hence `one_for_all`.
 
       children = [
@@ -69,8 +69,8 @@ defmodule Bns do
   - `:server` — the `:name` given to `start_link/1`. Default `Bns`.
 
   `{:error, :not_found}` means that no live BEAM holds the name.
-  `{:error, :no_router}` means that no router answered (tried three times,
-  decision 34), so nothing can be said; it is not "not found".
+  `{:error, :no_router}` means that no router answered (tried three times),
+  so nothing can be said; it is not "not found".
   """
 
   @doc "Starts bns on a session the caller has opened. See the module documentation."

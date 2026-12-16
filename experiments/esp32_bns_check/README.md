@@ -84,7 +84,7 @@ cd ~/git/bns && mix run ~/git/bns/experiments/esp32_bns_check/mac_node.exs cores
 2026-12-11 から、アプリは `one_for_all` の Supervisor の下に
 `ZenohSession`（セッションを持つ）、bns（`:session` と `:zid` を `{M, F, A}` で
 渡す）、`Inbox`（`Bns.Zenoh.watch/5` で `bns/check/inbox/**` を見る）を並べて
-起動します（bns の決定 30、32）。手順 1〜3 はそのままで、Mac から値を書きます。
+起動します。手順 1〜3 はそのままで、Mac から値を書きます。
 
 ```sh
 cd ~/git/bns && mix run ~/git/bns/experiments/esp32_bns_check/mac_feed.exs msg hello
@@ -115,7 +115,7 @@ Mac で同じキーを Zenohex で watch して比べるときは
 
 ## 結果
 
-2026-12-10 に実行した。詳しくは設計メモ（`docs/design_notes.md`）の 7.4
+2026-12-10 に実行した。詳しくは設計メモ（非公開）の 7.4
 「ESP32 の実機」。
 
 - 起動時の表示、名乗りと引き、名前の取り合い（Mac が `:conflict`）は期待どおり。
@@ -125,7 +125,7 @@ Mac で同じキーを Zenohex で watch して比べるときは
 - ESP32 の電源を約 68 秒切ると、Mac が `cores3` を引き継いだ。電源を入れ直した
   ESP32 は `{:conflict, {:name_taken, <Mac の buid>}}` になった。
 
-2026-12-11 に 4（Supervisor と watch）を実行した。詳しくは設計メモの 7.7。
+2026-12-11 に 4（Supervisor と watch）を実行した。詳しくは設計メモ（非公開）の 7.7。
 
 - AtomVM の Supervisor の下で、MFA の指定で bns が起動し `:registered` になった。
 - watch: 1 回だけ届く、間の値は抜けて最後の値は届く、delete は届かない、

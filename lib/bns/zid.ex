@@ -13,16 +13,16 @@ defmodule Bns.Zid do
     lowercase hex, with leading zeros dropped.
 
   For example, the UUID `01234567-89ab-cdef-0123-456789abcdef` appears on the
-  router as `efcdab8967452301efcdab8967452301` (design notes 2.3).
+  router as `efcdab8967452301efcdab8967452301`.
 
-  bns writes the router form into records (design notes, section 7), so that
+  bns writes the router form into records, so that
   checking whether a writer is alive is a plain string comparison against the
   router's session list.
 
   ## Random ZIDs for ZenohexPico
 
   `new/0` makes a random ZID in UUID form for an application to pass as
-  `:session_zid` (decision 18). It clears the high 4 bits of byte 9 (counting
+  `:session_zid`. It clears the high 4 bits of byte 9 (counting
   from 0). zenoh-pico up to 1.10.2 misreads that byte of a UUID string
   (eclipse-zenoh/zenoh-pico#1229): it keeps only the low hex digit. With the
   high digit already 0, the router sees the same ZID whether or not the

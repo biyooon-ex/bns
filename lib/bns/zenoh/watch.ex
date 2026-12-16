@@ -1,6 +1,6 @@
 defmodule Bns.Zenoh.Watch do
   @moduledoc """
-  The processes behind `Bns.Zenoh.watch/5` (design notes, decision 32).
+  The processes behind `Bns.Zenoh.watch/5`.
 
   One process per watch. It tells `pid` the current values under the key
   expression once, then each newer value, as

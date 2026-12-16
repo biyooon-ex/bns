@@ -8,7 +8,7 @@ defmodule Bns.ServerTest do
 
   # Starts one bns "node": its own session and its own server. `zenoh` is
   # Zenohex or ZenohexPico; a ZenohexPico node opens its session with a ZID
-  # from Bns.Zid.new/0 and passes it to bns, as on AtomVM (decision 18).
+  # from Bns.Zid.new/0 and passes it to bns, as on AtomVM.
   defp start_node(zenoh, opts) do
     {session, session_opts} = open_session(zenoh)
     server = :"bns_test_#{System.unique_integer([:positive])}"
@@ -154,7 +154,7 @@ defmodule Bns.ServerTest do
         assert Bns.buid_of(name, server: b.server) == {:ok, a.buid}
       end
 
-      test "a record lost from the storage is put again (decision 16)" do
+      test "a record lost from the storage is put again" do
         name = unique_name()
         a = start_node(@zenoh, blid: name)
         await_status(a.server, :registered)
@@ -194,8 +194,8 @@ defmodule Bns.ServerTest do
     await_status(p.server, {:conflict, {:name_taken, a.buid}})
   end
 
-  # Opens and holds a session, as the application's session owner would
-  # (decision 30). Registered under `name`; session/1 and zid/1 are the MFAs.
+  # Opens and holds a session, as the application's session owner would.
+  # Registered under `name`; session/1 and zid/1 are the MFAs.
   defmodule Holder do
     use Agent
 

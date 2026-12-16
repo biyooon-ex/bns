@@ -2,7 +2,7 @@ defmodule NervesBnsCheck.Node do
   @moduledoc """
   Opens a Zenohex session to the router, starts bns on it and logs a report
   every 10 s. The session is opened by this process, which then calls
-  `Bns.start_link/1` (design notes, decisions 17 and 26).
+  `Bns.start_link/1`.
   """
 
   use GenServer

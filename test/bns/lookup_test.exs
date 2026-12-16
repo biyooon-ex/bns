@@ -7,7 +7,7 @@ defmodule Bns.LookupTest do
   defp r(blid, buid, zid, sec),
     do: %{blid: blid, buid: buid, zid: zid, time: "2026-01-01T00:00:0#{sec}.000000000Z"}
 
-  test "the older record wins a name (decision 14)" do
+  test "the older record wins a name" do
     live = MapSet.new(["z1", "z2"])
     t = Lookup.resolve([r("a", "b2", "z2", 2), r("a", "b1", "z1", 1)], live)
     assert t.by_blid == %{"a" => "b1"}
@@ -19,13 +19,13 @@ defmodule Bns.LookupTest do
     assert t.by_blid == %{"a" => "b1"}
   end
 
-  test "a dead holder does not keep the name (decision 11)" do
+  test "a dead holder does not keep the name" do
     live = MapSet.new(["z2"])
     t = Lookup.resolve([r("a", "b1", "z1", 1), r("a", "b2", "z2", 2)], live)
     assert t.by_blid == %{"a" => "b2"}
   end
 
-  test "only the newest record of a buid counts (decision 15)" do
+  test "only the newest record of a buid counts" do
     # b1 was "a", then renamed itself "c" without deleting "a".
     live = MapSet.new(["z1", "z2"])
 

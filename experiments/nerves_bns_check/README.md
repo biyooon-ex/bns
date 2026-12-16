@@ -1,7 +1,7 @@
 # nerves_bns_check
 
 Nerves（BeagleBone Green）の上で、Zenohex を使って bns を動かす確認です。
-設計メモ（`docs/design_notes.md`）の決定 28 の表のうち、Nerves の device_seed
+bns の設計メモ（非公開）にある buid の作り方の表のうち、Nerves の device_seed
 （`Nerves.Runtime.serial_number`）がまだ確かめられていないので、それを中心に見ます。
 
 起動すると `NervesBnsCheck.Node` が Mac の zenohd にセッションを開き、名前 `bbg`
@@ -82,7 +82,7 @@ cd ~/git/bns && mix run ~/git/bns/experiments/esp32_bns_check/mac_node.exs
 
 ## 結果
 
-2026-12-10 に実行した。詳しくは設計メモ（`docs/design_notes.md`）の 7.6。
+2026-12-10 に実行した。詳しくは設計メモ（非公開）の 7.6。
 
 - `serial_number` と `device_seed` は同じ `"BBG121012437"`。buid は
   `99bab688-1f10-559b-808d-b9806028cb68` で、再起動しても変わらなかった。

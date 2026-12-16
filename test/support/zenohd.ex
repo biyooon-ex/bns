@@ -1,6 +1,6 @@
 defmodule Bns.Test.Zenohd do
   @moduledoc """
-  Starts a zenohd for the tests (design notes, decision 24) and opens
+  Starts a zenohd for the tests and opens
   sessions to it.
 
   zenohd listens on 127.0.0.1:17460 with a memory storage on `bns/**`
@@ -49,7 +49,7 @@ defmodule Bns.Test.Zenohd do
 
   @doc """
   Opens a ZenohexPico client session to the test zenohd with the ZID `zid`
-  (UUID form), as an AtomVM application would (design notes, decision 18).
+  (UUID form), as an AtomVM application would.
   """
   def open_pico(zid) do
     {:ok, c} = ZenohexPico.Config.default()
